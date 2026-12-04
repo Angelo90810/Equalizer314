@@ -28,7 +28,7 @@ object Epicenter {
     const val SWEEP_MIN = 40f
     const val SWEEP_MAX = 120f
     /** Sub amplitude per unit of note amplitude at LEVEL 100 % (the soft ceiling keeps the sum from clipping). */
-    const val MAX_GAIN = 4f
+    const val MAX_GAIN = 8f
 
     /** Shared by the UI and the generator (same process); loaded from prefs at app start. */
     @Volatile var settings = Settings()

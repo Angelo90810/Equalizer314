@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import kotlin.math.log10
+import kotlin.math.pow
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -74,9 +76,13 @@ class EpicenterActivity : AppCompatActivity() {
         override fun run() {
             spectrum.push(BassAnalyzer.FREQS, BassAnalyzer.spectrumDb)
             // Same estimate as the Limiter tab: peak over the limiter threshold.
-            val gr = if (eqPrefs.getLimiterEnabled()) (BassAnalyzer.peakDb - eqPrefs.getLimiterThreshold()).coerceAtLeast(0f) else 0f
+            // The generated sub plays on its own track, so the limiter never "sees" it directly - the estimate
+            // below is the combined loudness the ear faces (music peak + sub level summed linearly).
+            val combinedLin = 10.0.pow(BassAnalyzer.peakDb / 20.0) + SubSynthService.subLevelNow
+            val combinedDb = (20.0 * log10(combinedLin.coerceAtLeast(1e-5))).toFloat()
+            val gr = if (eqPrefs.getLimiterEnabled()) (combinedDb - eqPrefs.getLimiterThreshold()).coerceAtLeast(0f) else 0f
             grBar.grDb = gr
-            grValue.text = "%.1f dB".format(-gr + 0f)
+            grValue.text = if (eqPrefs.getLimiterEnabled()) "%.1f dB".format(-gr) else "--"
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
             val note = Epicenter.liveNoteHz
