@@ -174,7 +174,11 @@ class SubSynthService : Service() {
                           else Epicenter.subHz(s.sweepHz, s.octaveDown)
                 // Manual mode booms even when the fit finds nothing in the band: fall back to the song's peak.
                 val drive = if (s.auto) envAmp else max(envAmp, 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat() * 0.4f)
-                val targetAmp = (effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.2f)
+                // "Always stand out": the analog Epicenter adds bass at the SET level regardless of how quiet the
+                // song's note is - the sub never drops below that floor while there is music to follow (the
+                // no-note silence gate still silences it when the music pauses). Strong kicks breathe above it.
+                val floor = 0.5f * s.levelPct.coerceIn(0f, 100f) / 100f
+                val targetAmp = max(floor, effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.2f)
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
