@@ -45,10 +45,6 @@ class SubSynth(private val fs: Int) {
     @Volatile private var seq = 0
     @Volatile private var lockedHz = 0.0
 
-    /** Real-subwoofer mode: a dominant sine at the sub frequency with a SAFE BASS quarter of octave-up content,
-     *  so small drivers (earbuds) still carry it - a bare 20-60 Hz sine cannot stand out on them, and the
-     *  reference's own measured sub has ~20-25 % of 2nd harmonic for exactly that reason. */
-    @Volatile var pureSine = false
     private var seenSeq = 0
     private var framesSinceUpdate = Long.MAX_VALUE / 2
 
@@ -106,7 +102,9 @@ class SubSynth(private val fs: Int) {
             pendingPhaseErr *= (1.0 - 1.0 / 12000.0)
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            val m = if (pureSine) SAFE_BASS_MIX else mix(hz)
+            // The whole Epicenter is the real-sub model: dominant fundamental + a SAFE BASS quarter of octave-up
+            // (the reference's own measured sub carries ~20-25 % of 2nd harmonic - small drivers need it).
+            val m = SAFE_BASS_MIX
             val wave = m[0] * sin(phase) + m[1] * sin(2 * phase) + m[2] * sin(3 * phase) + m[3] * sin(4 * phase)
             // The LEVEL (and the preamp) must stay effective across the whole range: the composite's shape is
             // fixed (normalized by its worst-case peak) and only the OUTPUT amplitude scales with "amp" —

@@ -294,7 +294,6 @@ class EqPreferencesManager(context: Context) {
             widePct = prefs.getFloat("epicWidePct", d.widePct),
             levelPct = prefs.getFloat("epicLevelPct", d.levelPct),
             octaveDown = true, // the analog Epicenter (and the reference app) always generate an octave below
-            subwoofer = prefs.getBoolean("epicSubwoofer", d.subwoofer),
         )
     }
     fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
@@ -305,7 +304,6 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicWidePct", s.widePct)
             .putFloat("epicLevelPct", s.levelPct)
             .putBoolean("epicOctaveDown", s.octaveDown)
-            .putBoolean("epicSubwoofer", s.subwoofer)
             .apply()
     }
 

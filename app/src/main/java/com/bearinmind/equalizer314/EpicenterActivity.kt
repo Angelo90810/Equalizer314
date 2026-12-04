@@ -38,7 +38,6 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var eqPrefs: EqPreferencesManager
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
-    private lateinit var subwooferButton: MaterialButton
     private lateinit var statusText: TextView
     private lateinit var genStatus: TextView
     private lateinit var spectrum: BassSpectrumView
@@ -132,7 +131,6 @@ class EpicenterActivity : AppCompatActivity() {
 
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
-        subwooferButton = findViewById(R.id.epicSubwooferButton)
         statusText = findViewById(R.id.epicStatus)
         genStatus = findViewById(R.id.epicGenStatus)
         spectrum = findViewById(R.id.epicSpectrum)
@@ -177,7 +175,6 @@ class EpicenterActivity : AppCompatActivity() {
             save(Epicenter.settings.copy(enabled = on))
         }
         autoButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(auto = on)) }
-        subwooferButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(subwoofer = on)) }
         sweepSlider.addOnChangeListener { _, v, fromUser ->
             sweepValue.text = getString(R.string.epic_hz, v.toInt())
             if (fromUser && !syncing) save(Epicenter.settings.copy(sweepHz = v))
@@ -243,7 +240,6 @@ class EpicenterActivity : AppCompatActivity() {
         syncing = true
         masterSwitch.isChecked = s.enabled
         autoButton.isChecked = s.auto
-        subwooferButton.isChecked = s.subwoofer
         sweepSlider.value = Math.round(s.sweepHz.coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)).toFloat()
         wideSlider.value = Math.round(s.widePct.coerceIn(0f, 100f)).toFloat()
         levelSlider.value = Math.round(s.levelPct.coerceIn(0f, 100f)).toFloat()

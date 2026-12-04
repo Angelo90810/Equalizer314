@@ -42,17 +42,15 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // At 41 Hz the adaptive mix weights the harmonics; the shape is peak-normalized, so the fundamental
-        // lands ~0.096 (drive 0.3 x m0 / worst-case peak).
-        assertEquals(0.096, amp(out, fs / 2, fs, 41.0), 0.02)
+        // The fixed real-sub shape is peak-normalized: fundamental = 0.3 x 1.0 / 1.37.
+        assertEquals(0.219, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 
     @Test
-    fun realSubwooferModeKeepsTheFundamentalDominantWithAQuarterOfOctaveUp() {
-        val synth = SubSynth(fs)
-        synth.pureSine = true
-        val out = render(synth, 1.0, 41f, 0.3f, true)
-        // Peak-normalized shape: fundamental = 0.3 x 1.0 / 1.37, 2nd = a quarter of it (SAFE BASS).
+    fun theShapeIsTheRealSubModel() {
+        // Dominant fundamental + a SAFE BASS quarter of octave-up (the reference's own sub carries ~20-25 % 2nd):
+        // pk = 1 + 0.25 + 0.12 = 1.37, so at drive 0.3 the fundamental lands at 0.219 and the 2nd at a quarter.
+        val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
         assertEquals(0.219, amp(out, fs / 2, fs, 41.0), 0.02)
         assertEquals(0.055, amp(out, fs / 2, fs, 82.0), 0.015)
     }

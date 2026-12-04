@@ -151,9 +151,6 @@ class SubSynthService : Service() {
         BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
             if (Epicenter.soloGen) return@setOnNote // solo holds the generator; tracking resumes when it ends
             val s = Epicenter.settings
-            // Real-subwoofer mode: clean sine. The reference's measured envelope keeps the sub sustained between
-            // kicks (slow ~1.5 s fall) in BOTH modes, so the fall stays the same; only the waveform changes.
-            synth.pureSine = s.subwoofer
             val now = android.os.SystemClock.uptimeMillis()
             val dtMs = (now - lastCallbackMs).coerceIn(0L, 200L)
             lastCallbackMs = now

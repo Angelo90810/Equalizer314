@@ -23,9 +23,6 @@ object Epicenter {
         /** Generate an octave below the note (for subwoofers) or on the note itself (phone mode: small earbuds can't
          *  reproduce 26-48 Hz). */
         val octaveDown: Boolean = false,
-        /** Real-subwoofer generation, like the analog Epicenter: a clean sine at the sub frequency with the
-         *  envelope breathing with the beat (no earbud harmonic mix, no 1.5 s sustain). */
-        val subwoofer: Boolean = false,
     )
 
     const val SWEEP_MIN = 20f
