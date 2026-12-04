@@ -474,4 +474,20 @@
     <string name="vs_notif_title">Som surround virtual ligado</string>
     <string name="output_session_compatibility">Compatibilidade de saída de áudio</string>
     <string name="output_session_compatibility_description">Usa as sessões de áudio dos apps quando o processamento de todo o sistema não chega à sua saída. «Todo o sistema» aplica as configurações atuais a todas as sessões de mídia detectadas; «Por sessão» mantém as predefinições de cada app. Requer a detecção de sessões. Novas sessões podem levar um momento para se conectar.</string>
+    <string name="epic_title">Epicenter</string>
+    <string name="epic_desc">Restauração de graves como o Epicenter da AudioControl: recria o grave profundo que a masterização cortou, uma oitava abaixo dos harmônicos que ainda estão na música. Roda dentro da captura do Som surround virtual.</string>
+    <string name="epic_intensity">Intensidade</string>
+    <string name="epic_sweep">Sweep (centro do Para-Bass)</string>
+    <string name="epic_width">Width (largura do Para-Bass)</string>
+    <string name="epic_output">Bass Output</string>
+    <string name="epic_pfm">Filtro subsônico PFM</string>
+    <string name="epic_voice_guard">Detector de voz</string>
+    <string name="epic_voice_guard_desc">Desliga o efeito em fala (mono) para a voz não ganhar um ronco falso</string>
+    <string name="epic_hz">%1$d Hz</string>
+    <string name="epic_percent">%1$d%%</string>
+    <string name="epic_volts">%1$s V</string>
+    <string name="epic_status_restoring">Restaurando grave</string>
+    <string name="epic_status_idle">Ligado, aguardando grave para restaurar</string>
+    <string name="epic_status_needs_capture">Ligue o Som surround virtual para iniciar a captura (o arquivo HRIR é opcional)</string>
+    <string name="epic_note">Abaixe antes os reforços de grave do EQ: o Epicenter soma grave por cima deles.</string>
 </resources>

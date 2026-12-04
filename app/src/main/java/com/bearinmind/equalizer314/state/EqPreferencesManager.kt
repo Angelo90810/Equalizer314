@@ -284,6 +284,31 @@ class EqPreferencesManager(context: Context) {
     fun getHrirInfo(name: String): String? = prefs.getString("vsHrirInfo_$name", null)
     fun saveHrirInfo(name: String, info: String?) { prefs.edit().putString("vsHrirInfo_$name", info).apply() }
 
+    // Epicenter bass restoration (runs in the Virtual Surround capture); defaults are the Epicenter's factory settings.
+    fun getEpicenter(): com.bearinmind.equalizer314.dsp.Epicenter.Settings {
+        val d = com.bearinmind.equalizer314.dsp.Epicenter.Settings()
+        return com.bearinmind.equalizer314.dsp.Epicenter.Settings(
+            enabled = prefs.getBoolean("epicEnabled", d.enabled),
+            intensity = prefs.getFloat("epicIntensity", d.intensity),
+            sweepHz = prefs.getFloat("epicSweep", d.sweepHz),
+            widthHz = prefs.getFloat("epicWidth", d.widthHz),
+            outputLevel = prefs.getInt("epicOutput", d.outputLevel),
+            pfmHz = prefs.getFloat("epicPfm", d.pfmHz),
+            voiceGuard = prefs.getBoolean("epicVoiceGuard", d.voiceGuard),
+        )
+    }
+    fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
+        prefs.edit()
+            .putBoolean("epicEnabled", s.enabled)
+            .putFloat("epicIntensity", s.intensity)
+            .putFloat("epicSweep", s.sweepHz)
+            .putFloat("epicWidth", s.widthHz)
+            .putInt("epicOutput", s.outputLevel)
+            .putFloat("epicPfm", s.pfmHz)
+            .putBoolean("epicVoiceGuard", s.voiceGuard)
+            .apply()
+    }
+
     /** Overwrites a pool preset's JSON only — never touches the name set. */
     fun updateCustomPresetJson(name: String, json: String) {
         customPresetsPrefs.edit().putString("preset_$name", json).apply()

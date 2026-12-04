@@ -31,6 +31,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.IntentCompat
 import com.bearinmind.equalizer314.MainActivity
 import com.bearinmind.equalizer314.R
+import com.bearinmind.equalizer314.dsp.Epicenter
 import com.bearinmind.equalizer314.state.EqPreferencesManager
 import com.bearinmind.equalizer314.state.HrirLibrary
 import java.util.concurrent.atomic.AtomicReference
@@ -183,7 +184,8 @@ class VirtualSurroundService : Service() {
     }
 
     private fun loadConvolver(): HrirConvolver? {
-        val name = EqPreferencesManager(this).getVirtualSurroundHrir() ?: return null
+        val name = EqPreferencesManager(this).getVirtualSurroundHrir()
+            ?.takeIf { HrirLibrary.exists(this, it) } ?: return null
         return try {
             HrirConvolver.create(HrirLibrary.load(this, name, sampleRate), CHUNK_FRAMES)
         } catch (t: Throwable) {
@@ -194,11 +196,16 @@ class VirtualSurroundService : Service() {
 
     private fun runEngine(mp: MediaProjection) {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+        val prefs = EqPreferencesManager(this)
+        Epicenter.settings = prefs.getEpicenter()
         var conv = loadConvolver()
-        if (conv == null) {
+        // An HRIR that was chosen but won't load is an error; no HRIR at all is fine while the Epicenter is on.
+        val hrirChosen = HrirLibrary.exists(this, prefs.getVirtualSurroundHrir())
+        if (conv == null && (hrirChosen || !Epicenter.settings.enabled)) {
             Handler(Looper.getMainLooper()).post { fail(ERROR_HRIR) }
             return
         }
+        val epicenter = Epicenter(sampleRate)
         var rec: AudioRecord? = null
         var track: AudioTrack? = null
         try {
@@ -230,10 +237,12 @@ class VirtualSurroundService : Service() {
                 val frames = n / 2
                 if (isSilent(buf, n)) silentFrames += frames else silentFrames = 0
                 if (silentFrames > sampleRate * IDLE_PAUSE_MS / 1000) {
-                    if (!paused) { t.pause(); t.flush(); conv?.reset(); paused = true }
+                    if (!paused) { t.pause(); t.flush(); conv?.reset(); epicenter.reset(); paused = true }
                     continue
                 }
                 if (paused) { t.play(); paused = false }
+                // Epicenter first: it sits between the source and everything else, like the hardware unit.
+                epicenter.process(buf, frames)
                 conv?.process(buf, frames)
                 t.write(buf, 0, frames * 2, AudioTrack.WRITE_BLOCKING)
             }

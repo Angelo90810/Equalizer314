@@ -26,6 +26,7 @@ class ExperimentalActivity : AppCompatActivity() {
         setupPresetAutosave()
         setupTvMode()
         setupVirtualSurround()
+        setupEpicenter()
 
         // Hide the legacy "Experimental DP Engine" switch row; the view stays so the card structure holds.
         findViewById<android.view.View>(R.id.expDpModeSwitch)
@@ -590,8 +591,10 @@ class ExperimentalActivity : AppCompatActivity() {
     private fun startVirtualSurround() {
         val problem = when {
             android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q -> R.string.vs_needs_android_10
-            !com.bearinmind.equalizer314.audio.HrirConvolver.available -> R.string.vs_engine_unavailable
-            !com.bearinmind.equalizer314.state.HrirLibrary.exists(this, eqPrefs.getVirtualSurroundHrir()) -> R.string.vs_choose_hrir_first
+            // With the Epicenter on, the capture runs without an HRIR (and without the native convolver).
+            !com.bearinmind.equalizer314.audio.HrirConvolver.available && !eqPrefs.getEpicenter().enabled -> R.string.vs_engine_unavailable
+            !com.bearinmind.equalizer314.state.HrirLibrary.exists(this, eqPrefs.getVirtualSurroundHrir()) &&
+                !eqPrefs.getEpicenter().enabled -> R.string.vs_choose_hrir_first
             // Session mode keeps per-app DPs on the very sessions the capture mutes.
             eqPrefs.getAudioRoutingMode() == 1 -> R.string.vs_needs_system_wide
             // Compatibility mode puts the EQ on each app's session too, the same clash.
@@ -835,6 +838,93 @@ class ExperimentalActivity : AppCompatActivity() {
         }.start()
     }
 
+    // ---- Epicenter: bass restoration in the Virtual Surround capture (dsp/Epicenter) ----
+
+    private val epicHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val epicVolts = arrayOf("2.5", "5", "7.5", "10")
+
+    private val epicTick = object : Runnable {
+        override fun run() {
+            syncEpicenterStatus()
+            epicHandler.postDelayed(this, 150)
+        }
+    }
+
+    private fun setupEpicenter() {
+        val s = eqPrefs.getEpicenter()
+        com.bearinmind.equalizer314.dsp.Epicenter.settings = s
+        val pfmSteps = com.bearinmind.equalizer314.dsp.Epicenter.PFM_STEPS
+
+        val enable = findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.expEpicSwitch)
+        val voice = findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.expEpicVoiceSwitch)
+        val intensity = findViewById<com.google.android.material.slider.Slider>(R.id.expEpicIntensitySlider)
+        val sweep = findViewById<com.google.android.material.slider.Slider>(R.id.expEpicSweepSlider)
+        val width = findViewById<com.google.android.material.slider.Slider>(R.id.expEpicWidthSlider)
+        val output = findViewById<com.google.android.material.slider.Slider>(R.id.expEpicOutputSlider)
+        val pfm = findViewById<com.google.android.material.slider.Slider>(R.id.expEpicPfmSlider)
+
+        enable.isChecked = s.enabled
+        voice.isChecked = s.voiceGuard
+        intensity.value = (s.intensity * 100f).roundToStep(0f, 100f, 1f)
+        sweep.value = s.sweepHz.roundToStep(com.bearinmind.equalizer314.dsp.Epicenter.SWEEP_MIN, com.bearinmind.equalizer314.dsp.Epicenter.SWEEP_MAX, 1f)
+        width.value = s.widthHz.roundToStep(com.bearinmind.equalizer314.dsp.Epicenter.WIDTH_MIN, com.bearinmind.equalizer314.dsp.Epicenter.WIDTH_MAX, 10f)
+        output.value = s.outputLevel.coerceIn(0, 3).toFloat()
+        pfm.value = pfmSteps.indices.minByOrNull { kotlin.math.abs(pfmSteps[it] - s.pfmHz) }!!.toFloat()
+
+        fun read() = com.bearinmind.equalizer314.dsp.Epicenter.Settings(
+            enabled = enable.isChecked,
+            intensity = intensity.value / 100f,
+            sweepHz = sweep.value,
+            widthHz = width.value,
+            outputLevel = output.value.toInt(),
+            pfmHz = pfmSteps[pfm.value.toInt().coerceIn(0, pfmSteps.size - 1)],
+            voiceGuard = voice.isChecked,
+        )
+
+        fun labels(v: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
+            findViewById<android.widget.TextView>(R.id.expEpicIntensityValue).text =
+                getString(R.string.epic_percent, Math.round(v.intensity * 100f))
+            findViewById<android.widget.TextView>(R.id.expEpicSweepValue).text = getString(R.string.epic_hz, Math.round(v.sweepHz))
+            findViewById<android.widget.TextView>(R.id.expEpicWidthValue).text = getString(R.string.epic_hz, Math.round(v.widthHz))
+            findViewById<android.widget.TextView>(R.id.expEpicOutputValue).text = getString(R.string.epic_volts, epicVolts[v.outputLevel])
+            findViewById<android.widget.TextView>(R.id.expEpicPfmValue).text = getString(R.string.epic_hz, Math.round(v.pfmHz))
+            listOf(intensity, sweep, width, output, pfm, voice).forEach { it.isEnabled = v.enabled }
+        }
+
+        // The capture thread reads Epicenter.settings once per block, so every change is live.
+        fun commit() {
+            val v = read()
+            com.bearinmind.equalizer314.dsp.Epicenter.settings = v
+            eqPrefs.saveEpicenter(v)
+            labels(v)
+            syncEpicenterStatus()
+        }
+
+        labels(read())
+        enable.setOnCheckedChangeListener { _, _ -> commit() }
+        voice.setOnCheckedChangeListener { _, _ -> commit() }
+        listOf(intensity, sweep, width, output, pfm).forEach { slider ->
+            slider.addOnChangeListener { _, _, fromUser -> if (fromUser) commit() }
+        }
+        syncEpicenterStatus()
+    }
+
+    private fun Float.roundToStep(from: Float, to: Float, step: Float): Float =
+        (Math.round((coerceIn(from, to) - from) / step) * step + from).coerceIn(from, to)
+
+    private fun syncEpicenterStatus() {
+        val status = findViewById<android.widget.TextView>(R.id.expEpicStatus) ?: return
+        val on = com.bearinmind.equalizer314.dsp.Epicenter.settings.enabled
+        val capturing = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+            com.bearinmind.equalizer314.audio.VirtualSurroundService.isRunning
+        status.text = when {
+            !on -> ""
+            !capturing -> getString(R.string.epic_status_needs_capture)
+            com.bearinmind.equalizer314.dsp.Epicenter.activity > 0.003f -> getString(R.string.epic_status_restoring)
+            else -> getString(R.string.epic_status_idle)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         androidx.core.content.ContextCompat.registerReceiver(
@@ -843,10 +933,12 @@ class ExperimentalActivity : AppCompatActivity() {
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         syncVirtualSurround()
+        epicHandler.post(epicTick)
     }
 
     override fun onPause() {
         super.onPause()
+        epicHandler.removeCallbacks(epicTick)
         try { unregisterReceiver(vsStateReceiver) } catch (_: Exception) {}
         // Leaving with TV Mode armed but nothing connected is accidental — reset to Off; a live link survives.
         val hub = com.bearinmind.equalizer314.remote.TvRemoteHub
