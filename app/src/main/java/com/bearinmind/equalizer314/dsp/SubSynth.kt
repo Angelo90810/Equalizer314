@@ -2,6 +2,7 @@ package com.bearinmind.equalizer314.dsp
 
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.tanh
 
@@ -39,6 +40,7 @@ class SubSynth(private val fs: Int) {
     @Volatile private var targetPhase = 0.0
     @Volatile private var pendingPhaseErr = 0.0
     @Volatile private var seq = 0
+    @Volatile private var lockedHz = 0.0
     private var seenSeq = 0
     private var framesSinceUpdate = Long.MAX_VALUE / 2
 
@@ -69,13 +71,18 @@ class SubSynth(private val fs: Int) {
     fun render(out: FloatArray, frames: Int) {
         if (seq != seenSeq) {
             seenSeq = seq; framesSinceUpdate = 0
-            // Re-lock the phase once per update, but apply it gradually (a jump every update clicks).
+            // Re-lock the phase only when the NOTE actually changed: the fit's phase jitters frame to frame, and
+            // re-aiming on every update slow-drags the sub's phase (a warbling shimmer).
+            if (abs(targetHz - lockedHz) > 0.5) {
+            // Applied gradually (a jump every update clicks).
             pendingPhaseErr = (-targetPhase / 2.0 - phase).let { e ->
                 var err = e
                 while (err > PI) err -= 2 * PI
                 while (err < -PI) err += 2 * PI
                 // The fit's phase jitters on a real mix; a big correction at once reads as warble.
                 err.coerceIn(-0.4, 0.4)
+            }
+                lockedHz = targetHz
             }
         }
         val holdFrames = (HOLD_S * fs).toLong()

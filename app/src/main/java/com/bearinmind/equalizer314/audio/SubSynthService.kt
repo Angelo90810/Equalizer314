@@ -153,15 +153,18 @@ class SubSynthService : Service() {
             lastCallbackMs = now
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) { lastNoteHz = hz; lastPhase = phase }
-            // Slow envelope: instant rise on a kick, slow fall between them.
-            envAmp = if (amp > envAmp) amp else envAmp * kotlin.math.exp(-dtMs / envFallMs).toFloat()
+            // Slow envelope: 60 ms rise on a kick (a hard re-strike each beat sounds like a plucked string),
+            // slow fall between them.
+            envAmp = if (amp > envAmp) envAmp + (amp - envAmp) * (1 - kotlin.math.exp(-dtMs / 60.0)).toFloat()
+                     else envAmp * kotlin.math.exp(-dtMs / envFallMs).toFloat()
             if (lastNoteHz > 0f || !s.auto) {
                 val note = if (s.auto) lastNoteHz else 0f
                 val sub = if (s.auto) Epicenter.generationHz(s, note)
                           else Epicenter.subHz(s.sweepHz, s.octaveDown)
                 // Manual mode booms even when the fit finds nothing in the band: fall back to the song's peak.
                 val drive = if (s.auto) envAmp else max(envAmp, 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat() * 0.4f)
-                synth.setTarget(sub, effAmp(drive) * Epicenter.gain(s), if (s.auto) lastPhase else 0f)
+                val targetAmp = (effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.1f)
+                synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
                 BassAnalyzer.excludeHz = if (s.octaveDown && (s.auto || note > 0f)) sub else 0f
@@ -240,7 +243,7 @@ class SubSynthService : Service() {
             )
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(min, CHUNK_FRAMES * 8 * 2))
+            .setBufferSizeInBytes(min * 4)
             .build()
     }
 
