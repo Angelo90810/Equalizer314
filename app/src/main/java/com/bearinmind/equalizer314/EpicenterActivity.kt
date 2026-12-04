@@ -95,9 +95,15 @@ class EpicenterActivity : AppCompatActivity() {
                 syncing = false
                 sweepValue.text = getString(R.string.epic_hz, Math.round(note))
             }
-            // The WIDE band rides with SWEEP: shaded on the spectrum, moving in AUTO.
-            spectrum.bandCenterHz = if (s.enabled) (if (s.auto && note > 0f) note else s.sweepHz) else 0f
-            spectrum.bandHalfOct = Epicenter.halfWidthOct(s)
+            // The WIDE band rides with SWEEP in manual mode. In AUTO every note from 40 to 120 Hz is followed
+            // (WIDE is inert there), so the drawn band is the full range.
+            spectrum.bandCenterHz = if (s.enabled) {
+                if (s.auto) kotlin.math.sqrt(Epicenter.SWEEP_MIN * Epicenter.SWEEP_MAX)
+                else if (note > 0f) note else s.sweepHz
+            } else 0f
+            spectrum.bandHalfOct = if (s.enabled && s.auto)
+                kotlin.math.ln(Epicenter.SWEEP_MAX / Epicenter.SWEEP_MIN) / kotlin.math.ln(2f) / 2f
+            else Epicenter.halfWidthOct(s)
             genStatus.text = when {
                 Epicenter.testTone -> getString(R.string.epic_test_on)
                 !s.enabled || !SubSynthService.running -> ""

@@ -37,16 +37,16 @@ class EpicenterWaveView @JvmOverloads constructor(context: Context, attrs: Attri
         val s = com.bearinmind.equalizer314.audio.SubSynthService
 
         // Music (dim): the latest capture, as a sweep across the top half.
-        if (m.musicWaveIdx > 0) {
+        if (m.musicWaveWritten > 0) {
             canvas.drawLine(0f, h / 4f, w, h / 4f, midPaint)
-            trace(canvas, m.musicWave, m.musicWaveIdx, 1024, 0f, h / 4f, h / 5f, musicPaint)
+            trace(canvas, m.musicWave, m.musicWaveWritten, 1024, 0f, h / 4f, h / 5f, musicPaint)
             canvas.drawText("MÚSICA", 6 * density, 12 * density, labelPaint)
         }
 
         // Generated sub (bright): scrolls with its own ring, bottom half.
-        if (s.subWaveIdx > 0) {
+        if (s.subWaveWritten > 0) {
             canvas.drawLine(0f, 3f * h / 4f, w, 3f * h / 4f, midPaint)
-            trace(canvas, s.subWave, s.subWaveIdx, 2400, 0f, 3f * h / 4f, h / 5f, subPaint)
+            trace(canvas, s.subWave, s.subWaveWritten, 2400, 0f, 3f * h / 4f, h / 5f, subPaint)
             canvas.drawText("SUB GERADO", 6 * density, h / 2f + 14 * density, labelPaint)
         }
     }
@@ -55,11 +55,12 @@ class EpicenterWaveView @JvmOverloads constructor(context: Context, attrs: Attri
      * Draws the last [count] samples of [ring] (ending at [idx]) across the width. While the ring hasn't wrapped yet
      * only the filled part is drawn — reading behind a fresh ring draws a spike where stale zeros meet real samples.
      */
-    private fun trace(canvas: Canvas, ring: FloatArray, idx: Int, count: Int, x0: Float, yCenter: Float, half: Float, paint: Paint) {
+    private fun trace(canvas: Canvas, ring: FloatArray, written: Long, count: Int, x0: Float, yCenter: Float, half: Float, paint: Paint) {
         val n = ring.size
-        val shown = if (idx >= n) minOf(count, n) else minOf(count, idx)
+        // Only the filled part is ever drawn; "written" never wraps, so the trace never shrinks-and-grows again.
+        val shown = minOf(count, written.toInt())
         if (shown < 2) return
-        val start = (idx - shown + n) % n
+        val start = ((written - shown) % n).toInt()
         val step = width / (shown - 1).coerceAtLeast(1)
         path.reset()
         for (i in 0 until shown) {

@@ -49,9 +49,9 @@ class EpicenterSubView @JvmOverloads constructor(context: Context, attrs: Attrib
 
         // Excursion: the generated sub's newest sample, scaled — the cone visibly pumps at the generated frequency.
         var excursion = 0f
-        if (s.subWaveIdx > 0) {
+        if (s.subWaveWritten > 0) {
             val n = s.subWave.size
-            excursion = s.subWave[(s.subWaveIdx - 1 + n) % n].coerceIn(-1f, 1f)
+            excursion = s.subWave[((s.subWaveWritten - 1) % n).toInt()].coerceIn(-1f, 1f)
         }
         val dy = excursion * r * 0.45f
 
