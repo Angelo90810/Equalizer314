@@ -20,9 +20,6 @@ class EpicenterWaveView @JvmOverloads constructor(context: Context, attrs: Attri
     private val onVariant = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF888888.toInt())
     private val outline = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, 0xFF444444.toInt())
 
-    private val musicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = onVariant; style = Paint.Style.STROKE; strokeWidth = 1.2f * density; alpha = 170
-    }
     private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = primary; style = Paint.Style.STROKE; strokeWidth = 1.8f * density
     }
@@ -33,21 +30,14 @@ class EpicenterWaveView @JvmOverloads constructor(context: Context, attrs: Attri
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val m = com.bearinmind.equalizer314.audio.BassAnalyzer
         val s = com.bearinmind.equalizer314.audio.SubSynthService
 
-        // Music (dim): the latest capture, as a sweep across the top half.
-        if (m.musicWaveWritten > 0) {
-            canvas.drawLine(0f, h / 4f, w, h / 4f, midPaint)
-            trace(canvas, m.musicWave, m.musicWaveWritten, 1024, 0f, h / 4f, h / 5f, musicPaint)
-            canvas.drawText("MÚSICA", 6 * density, 12 * density, labelPaint)
-        }
-
-        // Generated sub (bright): scrolls with its own ring, bottom half.
+        // Generated sub (bright): scrolls with its own ring, centered. The music's own capture comes in chunks with
+        // gaps, so drawing it here only produced jumps — the before/after lives in the spectrum card.
         if (s.subWaveWritten > 0) {
-            canvas.drawLine(0f, 3f * h / 4f, w, 3f * h / 4f, midPaint)
-            trace(canvas, s.subWave, s.subWaveWritten, 2400, 0f, 3f * h / 4f, h / 5f, subPaint)
-            canvas.drawText("SUB GERADO", 6 * density, h / 2f + 14 * density, labelPaint)
+            canvas.drawLine(0f, h / 2f, w, h / 2f, midPaint)
+            trace(canvas, s.subWave, s.subWaveWritten, 2400, 0f, h / 2f, h * 0.45f, subPaint)
+            canvas.drawText("SUB GERADO", 6 * density, 12 * density, labelPaint)
         }
     }
 

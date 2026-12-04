@@ -10,8 +10,13 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import com.google.android.material.color.MaterialColors
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
@@ -66,33 +71,42 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
     /** "Without the generated sub": the observed spectrum minus the sub's power around its frequency (and 2×). */
     private var original = FloatArray(0)
 
-    private fun estimateOriginal(db: FloatArray, subHz: Float, subAmp: Float) {
+    /**
+     * Removes the generated sub from the observed spectrum: its window is only 21 ms, so a sine spreads over a
+     * Hann main lobe ±~94 Hz — subtracting a narrow spike left two humps behind (the artifact that moved with the
+     * generated frequency). Each component is subtracted with the lobe's own shape.
+     */
+    private fun estimateOriginal(
+        db: FloatArray, subHz: Float, fundAmp: Float, h2Amp: Float, h3Amp: Float,
+    ) {
         original = db.copyOf()
-        if (subHz <= 0f || subAmp <= 1e-4f) return
-        val subLin = subAmp.toDouble()
-        fun subtract(freq: Float) {
+        if (subHz <= 0f) return
+        val lobeHz = 94.0
+        fun subtract(freq: Float, amp: Float) {
+            if (amp <= 1e-4f) return
+            val ampLin = amp.toDouble()
             for (i in freqs.indices) {
-                val ratio = freqs[i] / freq
-                if (ratio < 0.9f || ratio > 1.1f) continue
-                // 1 at the centre of the sub's peak, 0 at ±10 % — the Hann window's main lobe is wide at 21 ms.
-                val w = 1 - abs(ratio - 1f) / 0.1f
+                val offset = abs(freqs[i] - freq)
+                if (offset >= lobeHz) continue
+                val w = cos(PI / 2.0 * (offset / lobeHz)) // Hann main-lobe amplitude shape: 1 at the centre, 0 at the edges
                 val obs = Math.pow(10.0, (db[i] / 20f).toDouble())
-                val sub = subLin * w
-                val orig = kotlin.math.sqrt(max(0.0, obs * obs - sub * sub))
-                original[i] = (20f * log10(max(orig, 1e-5)).toFloat())
+                val sub = ampLin * w
+                val orig = Math.sqrt(max(0.0, obs * obs - sub * sub))
+                original[i] = (20.0 * Math.log10(max(orig, 1e-5))).toFloat()
             }
         }
-        subtract(subHz)
-        if (subHz < 200f) subtract(subHz * 2f)
+        subtract(subHz, fundAmp)
+        subtract(subHz * 2f, h2Amp)
+        subtract(subHz * 3f, h3Amp)
     }
 
     /**
      * New frame: [db] at [f] (same length) — what plays, generated sub included — plus the sub itself
      * ([subHz], [subAmp] linear). Rises fast, falls slowly, like the reference.
      */
-    fun push(f: FloatArray, db: FloatArray, subHz: Float = 0f, subAmp: Float = 0f) {
+    fun push(f: FloatArray, db: FloatArray, subHz: Float = 0f, fundAmp: Float = 0f, h2Amp: Float = 0f, h3Amp: Float = 0f) {
         if (freqs.size != f.size) { freqs = f.copyOf(); smoothed = FloatArray(f.size) { dbBottom } }
-        estimateOriginal(db, subHz, subAmp)
+        estimateOriginal(db, subHz, fundAmp, h2Amp, h3Amp)
         for (i in db.indices) {
             val v = db[i].coerceIn(dbBottom, dbTop)
             smoothed[i] = if (v > smoothed[i]) smoothed[i] + 0.6f * (v - smoothed[i]) else max(v, smoothed[i] - 1.2f)
