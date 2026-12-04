@@ -20,6 +20,15 @@ android {
     }
 
     signingConfigs {
+        // Fixed key for the debug build (a separate test app): CI's runners make a new debug key every run, and a
+        // different signature can't update the installed copy. Not secret - it only signs the .epicenter test app.
+        create("fixedDebug") {
+            storeFile = file("debug.keystore")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val storeFilePath = project.findProperty("RELEASE_STORE_FILE") as String?
             if (storeFilePath != null) {
@@ -35,6 +44,7 @@ android {
         // Installs next to the released app (own package, own settings) for testing the fork's changes.
         debug {
             applicationIdSuffix = ".epicenter"
+            signingConfig = signingConfigs.getByName("fixedDebug")
         }
         release {
             isMinifyEnabled = false
