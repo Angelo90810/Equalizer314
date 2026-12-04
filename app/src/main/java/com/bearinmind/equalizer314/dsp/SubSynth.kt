@@ -100,7 +100,13 @@ class SubSynth(private val fs: Int) {
             if (phase > 2 * PI) phase -= 2 * PI
             val m = mix(hz)
             val wave = m[0] * sin(phase) + m[1] * sin(2 * phase) + m[2] * sin(3 * phase) + m[3] * sin(4 * phase)
-            val v = (CEILING * tanh(amp * wave / CEILING)).toFloat()
+            // The LEVEL (and the preamp) must stay effective across the whole range: the composite's shape is
+            // fixed (normalized by its worst-case peak) and only the OUTPUT amplitude scales with "amp" —
+            // tanh then soft-clips the result at the ceiling. Saturating the INPUT instead (the old form) pinned
+            // the output at the ceiling from ~10 % level up: nothing changed above that, and the deep tanh bend
+            // (near-square wave) buzzed like a revving motor.
+            val pk = m[0] + m[1] + m[2] + m[3]
+            val v = (CEILING * tanh(amp * wave / pk / CEILING)).toFloat()
             out[2 * i] = v
             out[2 * i + 1] = v
         }

@@ -42,8 +42,9 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // At 41 Hz the adaptive mix weights the harmonics (the fundamental lands ~0.195 after the ceiling).
-        assertEquals(0.195, amp(out, fs / 2, fs, 41.0), 0.02)
+        // At 41 Hz the adaptive mix weights the harmonics; the shape is peak-normalized, so the fundamental
+        // lands ~0.096 (drive 0.3 x m0 / worst-case peak).
+        assertEquals(0.096, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 
     @Test

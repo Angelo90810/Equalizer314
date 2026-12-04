@@ -42,6 +42,9 @@ object Epicenter {
     /** Diagnostic: a fixed 90 Hz test tone, independent of the note tracking. */
     @Volatile var testTone = false
 
+    /** Solo preview: the generated sub alone, loud, at the note being followed (works with the music paused). */
+    @Volatile var soloGen = false
+
     /** Half-width of the SWEEP band in octaves: 1/4 at WIDE 0 %, 1.25 at 100 % (a sixth of an octave missed most
      *  real bass notes: the fit wanders ±10 Hz below 60 Hz, and the band needs room for it). */
     fun halfWidthOct(s: Settings): Float = 0.25f + (s.widePct.coerceIn(0f, 100f) / 100f) * (1.25f - 0.25f)

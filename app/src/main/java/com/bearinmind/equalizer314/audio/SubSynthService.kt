@@ -147,6 +147,7 @@ class SubSynthService : Service() {
          * Manual mode generates at SWEEP unconditionally (only true silence lets it idle).
          */
         BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
+            if (Epicenter.soloGen) return@setOnNote // solo holds the generator; tracking resumes when it ends
             val s = Epicenter.settings
             val now = android.os.SystemClock.uptimeMillis()
             val dtMs = (now - lastCallbackMs).coerceIn(0L, 200L)
@@ -163,7 +164,7 @@ class SubSynthService : Service() {
                           else Epicenter.subHz(s.sweepHz, s.octaveDown)
                 // Manual mode booms even when the fit finds nothing in the band: fall back to the song's peak.
                 val drive = if (s.auto) envAmp else max(envAmp, 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat() * 0.4f)
-                val targetAmp = (effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.1f)
+                val targetAmp = (effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.2f)
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
@@ -193,6 +194,17 @@ class SubSynthService : Service() {
             var paused = false
             var announced = false
             while (active) {
+                if (Epicenter.soloGen && !Epicenter.testTone) {
+                    // Solo preview: the generated sub alone at a fixed audible level - at the note being followed,
+                    // or the SWEEP when nothing was tracked yet. Works with the music paused.
+                    val st = Epicenter.settings
+                    val hz = if (Epicenter.liveSubHz > 0f) Epicenter.liveSubHz
+                             else Epicenter.subHz(st.sweepHz, st.octaveDown)
+                    synth.setTarget(hz, 0.45f)
+                    Epicenter.liveSubHz = hz
+                    silentFrames = 0
+                    if (paused) { t.play(); paused = false }
+                }
                 if (Epicenter.testTone) {
                     // Diagnostic: a constant 90 Hz tone at -6 dBFS, independent of note tracking and pauses.
                     synth.setTarget(90f, 0.5f)
