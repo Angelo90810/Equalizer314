@@ -47,14 +47,34 @@ object BassAnalyzer {
     /** Below this fitted amplitude the window counts as silence for tracking. */
     private const val MIN_NOTE_AMP = 0.02f
 
+    @Volatile private var lastCaptureMs = 0L
+
+    /** Watchdog: some ROMs stop a session-0 Visualizer's callbacks (another effect re-attaching, a route change)
+     *  without any error; reopen it when the data goes stale, and let the display fall instead of freezing. */
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (owners.isEmpty()) return
+            val stale = android.os.SystemClock.uptimeMillis() - lastCaptureMs > 1500
+            if (stale) {
+                spectrumDb = FloatArray(FREQS.size) { -90f }
+                peakDb = -80f
+                close()
+                open()
+            }
+            main.postDelayed(this, 1000)
+        }
+    }
+
     fun start(owner: String) = main.post {
+        val first = owners.isEmpty()
         owners.add(owner)
         if (visualizer == null) open()
+        if (first) { main.removeCallbacks(watchdog); main.postDelayed(watchdog, 1500) }
     }
 
     fun stop(owner: String) = main.post {
         owners.remove(owner)
-        if (owners.isEmpty()) close()
+        if (owners.isEmpty()) { main.removeCallbacks(watchdog); close() }
     }
 
     private fun open() {
@@ -70,6 +90,7 @@ object BassAnalyzer {
                 }, Visualizer.getMaxCaptureRate(), true, false)
                 enabled = true
             }
+            lastCaptureMs = android.os.SystemClock.uptimeMillis()
             running = true
         } catch (e: Throwable) {
             Log.w(TAG, "Visualizer unavailable (RECORD_AUDIO?)", e)
@@ -91,6 +112,7 @@ object BassAnalyzer {
     private fun analyze(waveform: ByteArray, fs: Int) {
         val n = waveform.size
         if (n < 64 || fs <= 0) return
+        lastCaptureMs = android.os.SystemClock.uptimeMillis()
         sampleRateHz = fs
         if (samples.size != n) {
             samples = FloatArray(n)

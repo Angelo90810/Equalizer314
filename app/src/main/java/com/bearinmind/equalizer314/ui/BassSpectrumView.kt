@@ -24,9 +24,10 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
     private var freqs = FloatArray(0)
     private var smoothed = FloatArray(0)
 
-    /** SWEEP marker (Hz); 0 hides it. */
+    /** Boosted-frequency marker (Hz); 0 hides it. The drawn marker glides to a new value instead of jumping. */
     var markerHz = 55f
         set(v) { field = v; invalidate() }
+    private var shownMarkerHz = 0f
 
     private val density = resources.displayMetrics.density
     private val primary = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary, 0xFFE0A030.toInt())
@@ -97,15 +98,19 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
             canvas.drawPath(curve, strokePaint)
         }
         if (markerHz > 0f) {
-            val mx = x(markerHz.coerceIn(fMin, fMax), w)
+            // Glide on a log axis: ~25 % of the remaining distance per frame (≈ 150 ms to settle at 30 fps).
+            shownMarkerHz = if (shownMarkerHz <= 0f) markerHz
+                else kotlin.math.exp(ln(shownMarkerHz) + 0.25f * (ln(markerHz) - ln(shownMarkerHz)))
+            if (kotlin.math.abs(shownMarkerHz - markerHz) > 0.05f) postInvalidateOnAnimation() else shownMarkerHz = markerHz
+            val mx = x(shownMarkerHz.coerceIn(fMin, fMax), w)
             canvas.drawLine(mx, top - 4 * density, mx, top + h, markerPaint)
-            val label = "${Math.round(markerHz)} Hz"
+            val label = "${Math.round(shownMarkerHz)} Hz"
             val tw = pillText.measureText(label) + 12 * density
             val left = (mx - tw / 2).coerceIn(0f, w - tw)
             pill.set(left, 2 * density, left + tw, 22 * density)
             canvas.drawRoundRect(pill, 6 * density, 6 * density, pillPaint)
             canvas.drawText(label, left + tw / 2, 16 * density, pillText)
-        }
+        } else shownMarkerHz = 0f
     }
 }
 
