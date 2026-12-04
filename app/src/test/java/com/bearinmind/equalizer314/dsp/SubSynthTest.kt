@@ -57,14 +57,13 @@ class SubSynthTest {
 
     @Test
     fun glidesWithoutJumpsAndRespectsCeiling() {
+        val loud = SubSynth(fs)
+        assertTrue(render(loud, 0.5, 40f, 2f, true).all { abs(it) <= SubSynth.CEILING.toFloat() + 1e-4f })
+        // 40 → 55 Hz at a moderate level: no sample-to-sample step beyond what a smooth 55 Hz sine makes.
         val synth = SubSynth(fs)
-        val a = render(synth, 0.3, 40f, 2f, true)
-        val b = render(synth, 0.3, 55f, 2f, true)
-        val all = a + b
-        assertTrue(all.all { abs(it) <= SubSynth.CEILING.toFloat() + 1e-4f })
-        // No sample-to-sample step larger than a smooth 55 Hz sine at the ceiling can make.
+        val all = render(synth, 0.3, 40f, 0.3f, true) + render(synth, 0.3, 55f, 0.3f, true)
         var maxStep = 0f
         for (i in 1 until all.size / 2) maxStep = maxOf(maxStep, abs(all[2 * i] - all[2 * (i - 1)]))
-        assertTrue("step $maxStep", maxStep < 0.01f)
+        assertTrue("step $maxStep", maxStep < 0.003f)
     }
 }
