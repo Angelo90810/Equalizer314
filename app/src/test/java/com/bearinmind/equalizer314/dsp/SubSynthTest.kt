@@ -42,8 +42,8 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // The composite waveform (fundamental + light harmonics) with the softer envelope.
-        assertEquals(0.28, amp(out, fs / 2, fs, 41.0), 0.02)
+        // The IEM harmonic mix (fundamental + 0.40/0.25/0.12 harmonics) with the punchy envelope.
+        assertEquals(0.277, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 
     @Test
@@ -52,7 +52,7 @@ class SubSynthTest {
         render(synth, 0.5, 41f, 0.3f, true)
         val tail = render(synth, 1.0, 41f, 0.3f, false)
         val frames = tail.size / 2
-        assertTrue(amp(tail, frames - fs / 4, frames, 41.0) < 0.008)
+        assertTrue(amp(tail, frames - fs / 4, frames, 41.0) < 0.003)
     }
 
     @Test

@@ -16,8 +16,8 @@ class SubSynth(private val fs: Int) {
         const val CEILING = 0.6
         const val HOLD_S = 0.15
         private const val GLIDE_MS = 25.0
-        private const val ATTACK_MS = 30.0
-        private const val RELEASE_MS = 180.0
+        private const val ATTACK_MS = 8.0
+        private const val RELEASE_MS = 140.0
     }
 
     @Volatile private var targetHz = 0.0
@@ -34,8 +34,11 @@ class SubSynth(private val fs: Int) {
     private var phase = 0.0
 
     /** The sub's waveform: fundamental + a little 2nd/3rd harmonic for warmth (a bare sine sounds artificial). */
-    private val H2 = 0.15
-    private val H3 = 0.04
+    // Tuned for intra-auricular phones: the tiny drivers don't reproduce the sub fundamental well, so the
+    // harmonics carry the sensation (the ear rebuilds the low note from them — psychoacoustic bass).
+    private val H2 = 0.40f
+    private val H3 = 0.25f
+    private val H4 = 0.12f
 
     private fun coef(ms: Double) = exp(-1.0 / (fs * ms / 1000.0))
     private val glide = coef(GLIDE_MS)
@@ -80,7 +83,7 @@ class SubSynth(private val fs: Int) {
             pendingPhaseErr *= (1.0 - 1.0 / 12000.0)
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            val wave = sin(phase) + H2 * sin(2 * phase) + H3 * sin(3 * phase)
+            val wave = sin(phase) + H2 * sin(2 * phase) + H3 * sin(3 * phase) + H4 * sin(4 * phase)
             val v = (CEILING * tanh(amp * wave / CEILING)).toFloat()
             out[2 * i] = v
             out[2 * i + 1] = v
