@@ -29,7 +29,7 @@ class SubSynth(private val fs: Int) {
             )
         }
         const val HOLD_S = 0.15
-        private const val GLIDE_MS = 25.0
+        private const val GLIDE_MS = 60.0
         private const val ATTACK_MS = 8.0
         private const val RELEASE_MS = 140.0
     }

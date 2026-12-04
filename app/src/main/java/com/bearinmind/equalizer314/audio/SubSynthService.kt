@@ -22,6 +22,7 @@ import com.bearinmind.equalizer314.EpicenterActivity
 import com.bearinmind.equalizer314.R
 import com.bearinmind.equalizer314.dsp.Epicenter
 import kotlin.math.max
+import kotlin.math.abs
 import kotlin.math.pow
 import com.bearinmind.equalizer314.dsp.SubSynth
 
@@ -193,6 +194,7 @@ class SubSynthService : Service() {
             var silentFrames = 0
             var paused = false
             var announced = false
+            var lastSample = 0f
             while (active) {
                 if (Epicenter.soloGen && !Epicenter.testTone) {
                     // Solo preview: the generated sub alone at a fixed audible level - at the note being followed,
@@ -214,6 +216,12 @@ class SubSynthService : Service() {
                     if (!announced) { announced = true; Log.i(TAG, "test tone on, fs=$fs") }
                 }
                 synth.render(out, CHUNK_FRAMES)
+                // Click watch: a continuous <=120 Hz wave moves < ~0.03/sample; anything bigger is a real pop.
+                if (out[0] - lastSample > 0.15f || lastSample - out[0] > 0.15f ||
+                    out[0].let { v -> var big = false; for (k in 1 until CHUNK_FRAMES) { val d = abs(out[2 * k] - out[2 * (k - 1)]); if (d > 0.15f) big = true }; big }) {
+                    Log.i(TAG, "CLICK hz=${"%.1f".format(Epicenter.liveSubHz)} amp=${"%.2f".format(synth.level.toFloat())} silent=$silentFrames paused=$paused solo=${Epicenter.soloGen} test=${Epicenter.testTone}")
+                }
+                lastSample = out[2 * (CHUNK_FRAMES - 1)]
                 for (k in 0 until CHUNK_FRAMES) {
                     subWave[(subWaveWritten % subWave.size).toInt()] = out[2 * k]
                     subWaveWritten++
@@ -253,7 +261,9 @@ class SubSynthService : Service() {
                 AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(fs)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
             )
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            // PERFORMANCE_MODE_LOW_LATENCY gets clipped to the fast path's ~5 ms on many ROMs (the requested
+            // buffer is ignored): every GC pause underruns and pops. Underrun-free beats latency for a sub track.
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_NONE)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .setBufferSizeInBytes(min * 4)
             .build()
