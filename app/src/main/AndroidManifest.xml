@@ -196,6 +196,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- Epicenter GERAR: capture → sub-octave synthesis → sub-bass played on top of the music. -->
+        <service
+            android:name="com.bearinmind.equalizer314.audio.SubBassService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
         <!-- Quick Settings tile that toggles global DynamicsProcessing
              on / off without opening MainActivity. Routes through
              EqService.ACTION_START_FROM_TILE and ACTION_STOP. -->

@@ -491,4 +491,14 @@
     <string name="epic_status_compressor">O compressor está ligado: ele usa a banda de grave, então o acompanhamento da batida fica pausado (o reforço continua)</string>
     <string name="epic_status_no_meter">O espectro e o AUTO precisam da permissão de gravar áudio (a mesma do medidor do Limiter)</string>
     <string name="epic_note">Abaixe antes os reforços de grave do EQ: o Epicenter soma grave por cima deles. O espectro e o medidor do limiter são estimativas, como na aba do Limiter.</string>
+    <string name="epic_generate">GERAR</string>
+    <string name="epic_generate_channel">Subgrave do Epicenter</string>
+    <string name="epic_generate_notif">Epicenter gerando subgrave</string>
+    <string name="epic_generate_starting">Iniciando a captura…</string>
+    <string name="epic_generate_running">Gerando subgrave uma oitava abaixo da nota (funciona nos apps que permitem captura: não no Spotify nem no Chrome)</string>
+    <string name="epic_generate_stopped">Geração parada: %1$s</string>
+    <string name="epic_generate_err_revoked">a gravação foi interrompida</string>
+    <string name="epic_generate_err_capture">a captura de áudio falhou</string>
+    <string name="epic_generate_needs_record">O GERAR precisa da permissão de gravar áudio</string>
+    <string name="epic_generate_needs_android_10">O GERAR precisa do Android 10 ou mais novo</string>
 </resources>

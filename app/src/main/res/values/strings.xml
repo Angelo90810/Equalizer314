@@ -493,4 +493,14 @@
     <string name="epic_status_compressor">The compressor is on: it owns the bass band, so the beat-following dynamics pause (the boost keeps working)</string>
     <string name="epic_status_no_meter">The spectrum and AUTO need the audio recording permission (same as the Limiter meter)</string>
     <string name="epic_note">Turn down EQ bass boosts first: the Epicenter adds bass on top of them. The spectrum and limiter meter are estimates, as on the Limiter tab.</string>
+    <string name="epic_generate">GENERATE</string>
+    <string name="epic_generate_channel">Epicenter sub-bass</string>
+    <string name="epic_generate_notif">Epicenter generating sub-bass</string>
+    <string name="epic_generate_starting">Starting the capture…</string>
+    <string name="epic_generate_running">Generating sub-bass an octave below the note (works in apps that allow capture: not Spotify or Chrome)</string>
+    <string name="epic_generate_stopped">Generation stopped: %1$s</string>
+    <string name="epic_generate_err_revoked">recording was stopped</string>
+    <string name="epic_generate_err_capture">audio capture failed</string>
+    <string name="epic_generate_needs_record">GENERATE needs the audio recording permission</string>
+    <string name="epic_generate_needs_android_10">GENERATE needs Android 10 or newer</string>
 </resources>

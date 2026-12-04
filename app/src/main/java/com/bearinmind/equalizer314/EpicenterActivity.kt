@@ -32,6 +32,8 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
     private lateinit var octaveButton: MaterialButton
+    private lateinit var generateButton: MaterialButton
+    private lateinit var generateStatus: TextView
     private lateinit var statusText: TextView
     private lateinit var spectrum: BassSpectrumView
     private lateinit var grBar: LimiterGrBarView
@@ -93,6 +95,8 @@ class EpicenterActivity : AppCompatActivity() {
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
         octaveButton = findViewById(R.id.epicOctaveButton)
+        generateButton = findViewById(R.id.epicGenerateButton)
+        generateStatus = findViewById(R.id.epicGenerateStatus)
         statusText = findViewById(R.id.epicStatus)
         spectrum = findViewById(R.id.epicSpectrum)
         grBar = findViewById(R.id.epicGrBar)
@@ -130,6 +134,12 @@ class EpicenterActivity : AppCompatActivity() {
             if (!on) Epicenter.autoSweepHz = 0f
             save(Epicenter.settings.copy(auto = on))
         }
+        generateButton.addOnCheckedChangeListener { _, on ->
+            if (syncing) return@addOnCheckedChangeListener
+            if (on) startGenerate() else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                com.bearinmind.equalizer314.audio.SubBassService.stop(this)
+            }
+        }
         octaveButton.addOnCheckedChangeListener { _, on ->
             if (!syncing) save(Epicenter.settings.copy(octaveDown = on))
         }
@@ -148,6 +158,82 @@ class EpicenterActivity : AppCompatActivity() {
 
         syncAll()
         bindService(Intent(this, EqService::class.java), serviceConnection, BIND_AUTO_CREATE)
+    }
+
+    // ---- GERAR: record permission → Android's "start recording?" consent → SubBassService ----
+
+    private val generateConsent = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            androidx.core.content.ContextCompat.startForegroundService(
+                this,
+                Intent(this, com.bearinmind.equalizer314.audio.SubBassService::class.java)
+                    .setAction(com.bearinmind.equalizer314.audio.SubBassService.ACTION_START)
+                    .putExtra(com.bearinmind.equalizer314.audio.SubBassService.EXTRA_RESULT_CODE, result.resultCode)
+                    .putExtra(com.bearinmind.equalizer314.audio.SubBassService.EXTRA_RESULT_DATA, data)
+            )
+        }
+        syncGenerate()
+    }
+
+    private val generateRecordPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            BassAnalyzer.stop(OWNER); BassAnalyzer.start(OWNER)
+            requestGenerateConsent()
+        } else {
+            android.widget.Toast.makeText(this, getString(R.string.epic_generate_needs_record), android.widget.Toast.LENGTH_LONG).show()
+            syncGenerate()
+        }
+    }
+
+    private val generateStateReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) = syncGenerate()
+    }
+
+    private fun startGenerate() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            android.widget.Toast.makeText(this, getString(R.string.epic_generate_needs_android_10), android.widget.Toast.LENGTH_LONG).show()
+            syncGenerate()
+            return
+        }
+        if (!hasRecordPermission()) generateRecordPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+        else requestGenerateConsent()
+    }
+
+    private fun requestGenerateConsent() {
+        val mpm = getSystemService(android.media.projection.MediaProjectionManager::class.java) ?: return syncGenerate()
+        // Android 14+: preselect the whole device; a single-app share would capture nothing else.
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            mpm.createScreenCaptureIntent()
+        }
+        try { generateConsent.launch(intent) } catch (_: Exception) { syncGenerate() }
+    }
+
+    private fun syncGenerate() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            generateButton.isEnabled = false
+            return
+        }
+        val svc = com.bearinmind.equalizer314.audio.SubBassService
+        syncing = true
+        generateButton.isChecked = svc.isRunning
+        syncing = false
+        generateStatus.text = when (svc.status) {
+            com.bearinmind.equalizer314.audio.SubBassService.Status.STARTING -> getString(R.string.epic_generate_starting)
+            com.bearinmind.equalizer314.audio.SubBassService.Status.RUNNING -> getString(R.string.epic_generate_running)
+            com.bearinmind.equalizer314.audio.SubBassService.Status.FAILED -> getString(
+                R.string.epic_generate_stopped,
+                getString(if (svc.lastError == "revoked") R.string.epic_generate_err_revoked else R.string.epic_generate_err_capture)
+            )
+            else -> ""
+        }
+        generateStatus.visibility = if (generateStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun hasRecordPermission() =
@@ -224,12 +310,19 @@ class EpicenterActivity : AppCompatActivity() {
         BottomNavHelper.updateHighlight(this, NavScreen.EPICENTER)
         BassAnalyzer.start(OWNER)
         handler.post(tick)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, generateStateReceiver,
+            android.content.IntentFilter(com.bearinmind.equalizer314.audio.SubBassService.ACTION_STATE),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        syncGenerate()
     }
 
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(tick)
         BassAnalyzer.stop(OWNER)
+        try { unregisterReceiver(generateStateReceiver) } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
