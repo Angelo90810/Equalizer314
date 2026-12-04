@@ -16,8 +16,8 @@ class SubSynth(private val fs: Int) {
         const val CEILING = 0.6
         const val HOLD_S = 0.15
         private const val GLIDE_MS = 25.0
-        private const val ATTACK_MS = 10.0
-        private const val RELEASE_MS = 120.0
+        private const val ATTACK_MS = 30.0
+        private const val RELEASE_MS = 180.0
     }
 
     @Volatile private var targetHz = 0.0
@@ -34,8 +34,8 @@ class SubSynth(private val fs: Int) {
     private var phase = 0.0
 
     /** The sub's waveform: fundamental + a little 2nd/3rd harmonic for warmth (a bare sine sounds artificial). */
-    private val H2 = 0.22
-    private val H3 = 0.08
+    private val H2 = 0.15
+    private val H3 = 0.04
 
     private fun coef(ms: Double) = exp(-1.0 / (fs * ms / 1000.0))
     private val glide = coef(GLIDE_MS)
@@ -63,7 +63,8 @@ class SubSynth(private val fs: Int) {
                 var err = e
                 while (err > PI) err -= 2 * PI
                 while (err < -PI) err += 2 * PI
-                err
+                // The fit's phase jitters on a real mix; a big correction at once reads as warble.
+                err.coerceIn(-0.4, 0.4)
             }
         }
         val holdFrames = (HOLD_S * fs).toLong()
@@ -74,8 +75,9 @@ class SubSynth(private val fs: Int) {
             if (live) hz = if (hz <= 0.0) targetHz else glide * hz + (1 - glide) * targetHz
             amp = if (wantAmp > amp) attack * amp + (1 - attack) * wantAmp else release * amp + (1 - release) * wantAmp
             // Leaky phase correction: ~10 ms time constant, so the lock is inaudible.
-            phase += pendingPhaseErr * (1.0 / 500.0)
-            pendingPhaseErr *= (1.0 - 1.0 / 500.0)
+            // ~250 ms time constant: the lock is gradual enough to stay inaudible.
+            phase += pendingPhaseErr * (1.0 / 12000.0)
+            pendingPhaseErr *= (1.0 - 1.0 / 12000.0)
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
             val wave = sin(phase) + H2 * sin(2 * phase) + H3 * sin(3 * phase)

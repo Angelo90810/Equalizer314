@@ -42,9 +42,8 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // The composite waveform (fundamental + 2nd/3rd harmonic) saturates a little at the ceiling, so the
-        // fundamental lands below the bare 0.6·tanh(0.5) estimate.
-        assertEquals(0.177, amp(out, fs / 2, fs, 41.0), 0.02)
+        // The composite waveform (fundamental + light harmonics) with the softer envelope.
+        assertEquals(0.28, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 
     @Test
@@ -53,7 +52,7 @@ class SubSynthTest {
         render(synth, 0.5, 41f, 0.3f, true)
         val tail = render(synth, 1.0, 41f, 0.3f, false)
         val frames = tail.size / 2
-        assertTrue(amp(tail, frames - fs / 4, frames, 41.0) < 0.005)
+        assertTrue(amp(tail, frames - fs / 4, frames, 41.0) < 0.008)
     }
 
     @Test

@@ -477,6 +477,7 @@
     <string name="output_session_compatibility">Audio output compatibility</string>
     <string name="output_session_compatibility_description">Use app audio sessions when system-wide processing does not reach your output. System-wide applies the current settings to all detected media sessions; Session-based keeps app presets. Requires session detection. New sessions may take a moment to attach.</string>
     <string name="epic_title">Epicenter</string>
+    <string name="epic_live_wave">GENERATED WAVE — LIVE</string>
     <string name="epic_live_spectrum">LIVE FFT SPECTRUM</string>
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">SUB-BASS GENERATOR</string>

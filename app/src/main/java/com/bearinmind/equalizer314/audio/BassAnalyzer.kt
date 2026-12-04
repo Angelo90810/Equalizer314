@@ -29,6 +29,10 @@ object BassAnalyzer {
     /** Median of the recent note estimates (Hz); 0 while silent or before enough estimates. */
     @Volatile var trackedHz = 0f
         private set
+    /** Ring of the last captured waveform (floats, ±1), for the live waveform view; written per capture. */
+    val musicWave = FloatArray(9600)
+    @Volatile var musicWaveIdx = 0
+
     /** Median-tracked note (Hz) and level (linear), whatever the Epicenter's band does with them, for the UI. */
     @Volatile var detectedHz = 0f
         private set
@@ -145,6 +149,7 @@ object BassAnalyzer {
             window = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
         }
         lastWaveform = waveform.copyOf()
+        for (k in 0 until n) { musicWave[musicWaveIdx] = samples[k]; musicWaveIdx = (musicWaveIdx + 1) % musicWave.size }
         var peak = 0f
         for (i in 0 until n) {
             val v = ((waveform[i].toInt() and 0xFF) - 128) / 128f

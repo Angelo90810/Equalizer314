@@ -50,6 +50,10 @@ class SubSynthService : Service() {
         @Volatile var subLevelNow = 0f
             private set
 
+        /** Ring of the last ~200 ms of generated samples, for the live waveform view (written by the engine). */
+        val subWave = FloatArray(9600)
+        @Volatile var subWaveIdx = 0
+
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, SubSynthService::class.java))
 
         fun stop(context: Context) = context.stopService(Intent(context, SubSynthService::class.java))
@@ -162,6 +166,7 @@ class SubSynthService : Service() {
                     if (!announced) { announced = true; Log.i(TAG, "test tone on, fs=$fs") }
                 }
                 synth.render(out, CHUNK_FRAMES)
+                for (k in 0 until CHUNK_FRAMES) { subWave[subWaveIdx] = out[2 * k]; subWaveIdx = (subWaveIdx + 1) % subWave.size }
                 subLevelNow = synth.level.toFloat()
                 subHzNow = if (synth.level > 1e-5) Epicenter.liveSubHz else 0f
                 if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
