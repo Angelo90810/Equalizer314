@@ -179,7 +179,7 @@ object BottomNavHelper {
         limiterStatus.setTextColor(if (limiterOn) onCol else OFF_COLOR)
 
         activity.findViewById<TextView>(R.id.navEpicenterStatus)?.let { epicStatus ->
-            val epicOn = eqPrefs.getEpicenter().enabled
+            val epicOn = eqPrefs.getEpicenter().enabled && com.bearinmind.equalizer314.audio.SubSynthService.running
             epicStatus.text = activity.getString(if (epicOn) com.bearinmind.equalizer314.R.string.on else com.bearinmind.equalizer314.R.string.off_2)
             epicStatus.setTextColor(if (epicOn) onCol else OFF_COLOR)
         }

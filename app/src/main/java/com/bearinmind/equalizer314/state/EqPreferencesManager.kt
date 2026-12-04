@@ -284,7 +284,7 @@ class EqPreferencesManager(context: Context) {
     fun getHrirInfo(name: String): String? = prefs.getString("vsHrirInfo_$name", null)
     fun saveHrirInfo(name: String, info: String?) { prefs.edit().putString("vsHrirInfo_$name", info).apply() }
 
-    // Epicenter bass restorer (DynamicsProcessing Pre-EQ + MBC bass band); defaults from the reference app's screen.
+    // Epicenter sub-bass generator; defaults from the reference app's screen.
     fun getEpicenter(): com.bearinmind.equalizer314.dsp.Epicenter.Settings {
         val d = com.bearinmind.equalizer314.dsp.Epicenter.Settings()
         return com.bearinmind.equalizer314.dsp.Epicenter.Settings(
@@ -293,7 +293,6 @@ class EqPreferencesManager(context: Context) {
             sweepHz = prefs.getFloat("epicSweepHz", d.sweepHz),
             widePct = prefs.getFloat("epicWidePct", d.widePct),
             levelPct = prefs.getFloat("epicLevelPct", d.levelPct),
-            octaveDown = prefs.getBoolean("epicOctaveDown", d.octaveDown),
         )
     }
     fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
@@ -303,7 +302,6 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicSweepHz", s.sweepHz)
             .putFloat("epicWidePct", s.widePct)
             .putFloat("epicLevelPct", s.levelPct)
-            .putBoolean("epicOctaveDown", s.octaveDown)
             .apply()
     }
 

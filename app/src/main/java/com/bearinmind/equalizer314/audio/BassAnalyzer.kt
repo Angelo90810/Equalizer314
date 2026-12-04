@@ -34,6 +34,11 @@ object BassAnalyzer {
     @Volatile var sampleRateHz = 48000
         private set
 
+    /** Every capture's strongest note (Hz, fitted amplitude); (0, 0) when silent. Called on the capture thread. */
+    @Volatile var onNote: ((Float, Float) -> Unit)? = null
+    /** Frequency to ignore when tracking (the generated sub, which the Visualizer also hears). */
+    @Volatile var excludeHz = 0f
+
     private val owners = HashSet<String>()
     private var visualizer: Visualizer? = null
     private val main = Handler(Looper.getMainLooper())
@@ -145,7 +150,8 @@ object BassAnalyzer {
         spectrumDb = spec
 
         // Note tracking: median of the last estimates, so the 21 ms windows' scatter doesn't move SWEEP.
-        val (hz, amp) = pitch.estimate(samples, fs)
+        val (hz, amp) = pitch.estimate(samples, fs, excludeHz)
+        onNote?.invoke(if (amp >= MIN_NOTE_AMP) hz else 0f, if (amp >= MIN_NOTE_AMP) amp else 0f)
         if (amp >= MIN_NOTE_AMP && hz > 0f) {
             history[historyIdx] = hz
             historyIdx = (historyIdx + 1) % history.size

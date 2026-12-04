@@ -3,7 +3,6 @@ package com.bearinmind.equalizer314.audio
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
 import android.util.Log
-import com.bearinmind.equalizer314.dsp.Epicenter
 import com.bearinmind.equalizer314.dsp.ParametricEqualizer
 import com.bearinmind.equalizer314.dsp.ParametricToDpConverter
 import com.bearinmind.equalizer314.state.saneOr
@@ -70,33 +69,6 @@ class DynamicsProcessingManager {
         fun writePassthroughBands(dp: DynamicsProcessing, count: Int) {
             val b = mbcPassthroughBand()
             for (i in 0 until count) { dp.setMbcBandByChannelIndex(0, i, b); dp.setMbcBandByChannelIndex(1, i, b) }
-        }
-
-        /** MBC stage while the compressor is off: the Epicenter's bass band (needs ≥ 2 bands) or plain passthrough. */
-        fun writeIdleMbcBands(dp: DynamicsProcessing, count: Int) {
-            val s = Epicenter.settings
-            if (!s.enabled || count < 2) { writePassthroughBands(dp, count); return }
-            val bass = DynamicsProcessing.MbcBand(
-                true, Epicenter.SHELF_EDGE_HZ, Epicenter.MBC_ATTACK_MS, Epicenter.MBC_RELEASE_MS, Epicenter.MBC_RATIO,
-                Epicenter.MBC_THRESHOLD_DB, Epicenter.MBC_KNEE_DB, Epicenter.MBC_GATE_DB, Epicenter.MBC_EXPANDER_RATIO, 0f, 0f,
-            )
-            dp.setMbcBandByChannelIndex(0, 0, bass)
-            dp.setMbcBandByChannelIndex(1, 0, bass)
-            val pass = mbcPassthroughBand()
-            for (i in 1 until count) { dp.setMbcBandByChannelIndex(0, i, pass); dp.setMbcBandByChannelIndex(1, i, pass) }
-        }
-
-        /** Adds the Epicenter's Pre-EQ curve to a staircase ([cutoffs] = upper band edges), scaled by [share]. */
-        fun addEpicenterCurve(cutoffs: FloatArray, gains: FloatArray, share: Float) {
-            val s = Epicenter.settings
-            if (!s.enabled) return
-            val sweep = Epicenter.effectiveSweep(s)
-            for (i in cutoffs.indices) {
-                val hi = cutoffs[i]
-                val lo = if (i == 0) hi / 2f else cutoffs[i - 1]
-                if (lo > 1000f) break
-                gains[i] += share * Epicenter.eqGainDb(s, kotlin.math.sqrt(lo * hi), sweep)
-            }
         }
     }
 
@@ -209,9 +181,8 @@ class DynamicsProcessingManager {
         val useInterleave = effectiveInterleave
         Log.d(TAG, "DP variant=FREQUENCY bands=$bandCount frame=${effectiveFrameMs}ms interleave=$useInterleave compat=$compatMode")
 
-        // MBC stage always allocated (≥ 1 passthrough band when off) — Wavelet's pattern. The Epicenter's bass band
-        // needs a second band above it while the compressor is off.
-        val mbcStageBandCount = mbcBandCount.coerceAtLeast(if (!mbcEnabled && Epicenter.settings.enabled) 2 else 1)
+        // MBC stage always allocated (≥ 1 passthrough band when off) — Wavelet's pattern.
+        val mbcStageBandCount = mbcBandCount.coerceAtLeast(1)
         val configBuilder = DynamicsProcessing.Config.Builder(
             variant,
             2,                  // channel count (stereo)
@@ -242,7 +213,7 @@ class DynamicsProcessingManager {
                 Log.d(TAG, "Limiter config: enabled=$limiterEnabled thresh=$limiterThresholdDb ratio=$limiterRatio attack=$limiterAttackMs release=$limiterReleaseMs postGain=$limiterPostGainDb")
 
                 // MBC off: all allocated bands passthrough, so a later toggle is a live write.
-                if (!mbcEnabled) writeIdleMbcBands(this, mbcStageBandCount)
+                if (!mbcEnabled) writePassthroughBands(this, mbcStageBandCount)
 
                 // Apply response inline, then enable — never process default bands.
                 applyParametricResponse(this, eq, rightEq ?: eq, sync = true)
@@ -265,7 +236,6 @@ class DynamicsProcessingManager {
             currentBandCount = bandCount
             liveMbcBandCount = mbcStageBandCount
             isActive = true
-            syncEpicenterAuto()
             Log.d(TAG, "DynamicsProcessing started with $bandCount bands (interleave=$useInterleave)")
             // Diagnostic readback: engine-accepted vs requested (catches OEM clamping).
             try {
@@ -499,18 +469,6 @@ class DynamicsProcessingManager {
             rightPostGains = null
         }
 
-        // Epicenter Para-Bass + PFM on top of the EQ curve (split across both stairs when interleaved).
-        val epicShare = if (postCutoffs != null) 0.5f else 1f
-        val epicOn = Epicenter.settings.enabled
-        if (epicOn) {
-            addEpicenterCurve(cutoffs, leftGains, epicShare)
-            addEpicenterCurve(cutoffs, rightGains, epicShare)
-            if (postCutoffs != null && leftPostGains != null && rightPostGains != null) {
-                addEpicenterCurve(postCutoffs, leftPostGains, epicShare)
-                addEpicenterCurve(postCutoffs, rightPostGains, epicShare)
-            }
-        }
-
         // Auto-gain: flat shift bringing the loudest band to ≤ 0 dB.
         val prevOffset = lastAutoGainOffset
         if (autoGain) {
@@ -543,11 +501,6 @@ class DynamicsProcessingManager {
         if (bypassed) {
             leftGains.fill(lastAutoGainOffset); rightGains.fill(lastAutoGainOffset)
             leftPostGains?.fill(0f); rightPostGains?.fill(0f)
-            // EQ off doesn't switch the Epicenter off: it has its own switch.
-            if (epicOn) {
-                addEpicenterCurve(cutoffs, leftGains, 1f)
-                addEpicenterCurve(cutoffs, rightGains, 1f)
-            }
         }
 
         // Channel offsets + preamp go on the input-gain stage, not into band gains (read now, so the latest preamp wins).
@@ -709,7 +662,7 @@ class DynamicsProcessingManager {
     fun writeMbcPassthrough() {
         val dp = dynamicsProcessing ?: return
         try {
-            writeIdleMbcBands(dp, liveMbcBandCount)
+            writePassthroughBands(dp, liveMbcBandCount)
             val rb = dp.getMbcBandByChannelIndex(0, 0)
             val lim = dp.getLimiterByChannelIndex(0)
             Log.d(TAG, "MBC passthrough: band 0 preGain=${rb.preGain} postGain=${rb.postGain} threshold=${rb.threshold} (${liveMbcBandCount} bands)" +
@@ -772,62 +725,6 @@ class DynamicsProcessingManager {
         dynamicsProcessing?.enabled = enabled
     }
 
-    // ---- Epicenter AUTO: SWEEP follows BassAnalyzer's tracked note while the effect runs ----
-    private var autoRunning = false
-    private val autoTick = object : Runnable {
-        override fun run() {
-            if (!autoWanted()) { stopAuto(); return }
-            val t = com.bearinmind.equalizer314.audio.BassAnalyzer.trackedHz
-            // Rewrite only on a real move (≥ 3 Hz) and at most every 500 ms - band-write storms stutter some HALs (#61).
-            if (t > 0f && kotlin.math.abs(t - Epicenter.autoSweepHz) >= 3f) {
-                Epicenter.autoSweepHz = t
-                val dp = dynamicsProcessing
-                val eq = lastEq
-                if (dp != null && eq != null) applyParametricResponse(dp, eq, lastRightEq ?: eq)
-            }
-            mainHandler.postDelayed(this, 500)
-        }
-    }
-
-    private fun autoWanted() = isActive && Epicenter.settings.enabled && Epicenter.settings.auto
-
-    /** Starts or stops AUTO tracking to match the effect and the Epicenter settings. */
-    fun syncEpicenterAuto() = mainHandler.post {
-        if (autoWanted()) {
-            if (!autoRunning) {
-                autoRunning = true
-                com.bearinmind.equalizer314.audio.BassAnalyzer.start("epicenter-auto")
-                mainHandler.post(autoTick)
-            }
-        } else stopAuto()
-    }
-
-    private fun stopAuto() {
-        if (!autoRunning) return
-        autoRunning = false
-        mainHandler.removeCallbacks(autoTick)
-        com.bearinmind.equalizer314.audio.BassAnalyzer.stop("epicenter-auto")
-    }
-
-    /** Epicenter settings changed: rewrite the curve and, with the compressor off, the MBC bass band (live, no rebuild
-     *  unless the stage has a single band). */
-    fun applyEpicenter() {
-        syncEpicenterAuto()
-        val dp = dynamicsProcessing ?: return
-        if (!isActive) return
-        if (!mbcEnabled) {
-            if (Epicenter.settings.enabled && liveMbcBandCount < 2) {
-                reattachActive()
-                return
-            }
-            workerHandler.post {
-                try { writeIdleMbcBands(dp, liveMbcBandCount) } catch (e: Exception) { Log.e(TAG, "Epicenter MBC write failed", e) }
-            }
-        }
-        val eq = lastEq ?: return
-        applyParametricResponse(dp, eq, lastRightEq ?: eq)
-    }
-
     /** Push the limiter fields to the live DP without a rebuild — worker-thread, coalesced. */
     fun pushLimiterUpdate() {
         val dp = dynamicsProcessing ?: return
@@ -865,7 +762,6 @@ class DynamicsProcessingManager {
         currentBandCount = 0
         liveMbcBandCount = 0
         isActive = false
-        syncEpicenterAuto()
         Log.d(TAG, "DynamicsProcessing stopped")
     }
 }

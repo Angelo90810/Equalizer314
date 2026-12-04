@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Epicenter tab: bass restorer on the DynamicsProcessing stages (dsp/Epicenter), laid out after the reference app
-     the user picked (live bass spectrum, limiter GR, restorer card with AUTO / SWEEP / WIDE / LEVEL). -->
+<!-- Epicenter tab: generated sub-bass (dsp/Epicenter + audio/SubSynthService), laid out after the reference app the
+     user picked (live bass spectrum, limiter GR, restorer card with AUTO / SWEEP / WIDE / LEVEL). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/epicenterRoot"
@@ -183,38 +183,6 @@
                         android:gravity="center_vertical">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/epicGenerateButton"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:checkable="true"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:paddingStart="14dp"
-                            android:paddingEnd="14dp"
-                            android:text="@string/epic_generate"
-                            app:cornerRadius="18dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/epicOctaveButton"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:checkable="true"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:paddingStart="14dp"
-                            android:paddingEnd="14dp"
-                            android:text="@string/epic_octave_down"
-                            app:cornerRadius="18dp" />
-
-                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/epicAutoButton"
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="wrap_content"
@@ -231,7 +199,7 @@
                     </LinearLayout>
 
                     <TextView
-                        android:id="@+id/epicGenerateStatus"
+                        android:id="@+id/epicGenStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingTop="6dp"

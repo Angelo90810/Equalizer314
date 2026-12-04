@@ -1,7 +1,10 @@
 package com.bearinmind.equalizer314
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -11,8 +14,10 @@ import android.os.Looper
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.bearinmind.equalizer314.audio.BassAnalyzer
 import com.bearinmind.equalizer314.audio.EqService
+import com.bearinmind.equalizer314.audio.SubSynthService
 import com.bearinmind.equalizer314.dsp.Epicenter
 import com.bearinmind.equalizer314.state.EqPreferencesManager
 import com.bearinmind.equalizer314.ui.BassSpectrumView
@@ -23,7 +28,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 
-/** Epicenter tab: bass restorer on the session-0 DynamicsProcessing (dsp/Epicenter), screen after the reference app. */
+/** Epicenter tab: generated sub-bass (dsp/Epicenter, audio/SubSynthService), screen after the reference app. */
 class EpicenterActivity : AppCompatActivity() {
 
     private companion object { const val OWNER = "epicenter-tab"; const val REQ_RECORD = 314 }
@@ -31,10 +36,8 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var eqPrefs: EqPreferencesManager
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
-    private lateinit var octaveButton: MaterialButton
-    private lateinit var generateButton: MaterialButton
-    private lateinit var generateStatus: TextView
     private lateinit var statusText: TextView
+    private lateinit var genStatus: TextView
     private lateinit var spectrum: BassSpectrumView
     private lateinit var grBar: LimiterGrBarView
     private lateinit var grValue: TextView
@@ -53,9 +56,15 @@ class EpicenterActivity : AppCompatActivity() {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             eqService = (service as EqService.EqBinder).service
             BottomNavHelper.setPowerFabInstant(this@EpicenterActivity, eqService?.dynamicsManager?.isActive == true)
-            syncStatus()
         }
         override fun onServiceDisconnected(name: ComponentName?) { eqService = null }
+    }
+
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            BottomNavHelper.updateStatus(this@EpicenterActivity, eqPrefs)
+            syncStatus()
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -68,16 +77,25 @@ class EpicenterActivity : AppCompatActivity() {
             grValue.text = "%.1f dB".format(-gr + 0f)
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
-            val sweep = Epicenter.effectiveSweep(s)
-            // The marker shows the frequency being boosted (an octave below the note, or the note).
-            spectrum.markerHz = if (s.enabled) Epicenter.targetHz(s, sweep) else 0f
-            if (s.auto) {
-                // AUTO moves the SWEEP slider to the tracked note.
-                syncing = true
-                sweepSlider.value = Math.round(sweep).toFloat().coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)
-                syncing = false
-                sweepValue.text = getString(R.string.epic_hz, Math.round(sweep))
+            val note = Epicenter.liveNoteHz
+            // Marker = the frequency being generated (an octave below the note); SWEEP's sub while idle.
+            spectrum.markerHz = when {
+                !s.enabled -> 0f
+                note > 0f -> Epicenter.subHz(note)
+                else -> Epicenter.subHz(s.sweepHz)
             }
+            if (s.auto && note > 0f) {
+                syncing = true
+                sweepSlider.value = Math.round(note).toFloat().coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)
+                syncing = false
+                sweepValue.text = getString(R.string.epic_hz, Math.round(note))
+            }
+            genStatus.text = when {
+                !s.enabled || !SubSynthService.running -> ""
+                note > 0f -> getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.subHz(note)))
+                else -> getString(R.string.epic_waiting)
+            }
+            genStatus.visibility = if (genStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             handler.postDelayed(this, 33)
         }
     }
@@ -94,10 +112,8 @@ class EpicenterActivity : AppCompatActivity() {
 
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
-        octaveButton = findViewById(R.id.epicOctaveButton)
-        generateButton = findViewById(R.id.epicGenerateButton)
-        generateStatus = findViewById(R.id.epicGenerateStatus)
         statusText = findViewById(R.id.epicStatus)
+        genStatus = findViewById(R.id.epicGenStatus)
         spectrum = findViewById(R.id.epicSpectrum)
         grBar = findViewById(R.id.epicGrBar)
         grValue = findViewById(R.id.epicGrValue)
@@ -124,25 +140,14 @@ class EpicenterActivity : AppCompatActivity() {
             val on = svc.dynamicsManager.isActive
             BottomNavHelper.setPowerState(this, eqPrefs, on)
             android.widget.Toast.makeText(this, getString(if (on) R.string.dp_start else R.string.dp_stop), android.widget.Toast.LENGTH_SHORT).show()
-            syncStatus()
         }
 
-        masterSwitch.setOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(enabled = on)) }
-        autoButton.addOnCheckedChangeListener { _, on ->
-            if (syncing) return@addOnCheckedChangeListener
+        masterSwitch.setOnCheckedChangeListener { _, on ->
+            if (syncing) return@setOnCheckedChangeListener
             if (on && !hasRecordPermission()) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_RECORD)
-            if (!on) Epicenter.autoSweepHz = 0f
-            save(Epicenter.settings.copy(auto = on))
+            save(Epicenter.settings.copy(enabled = on))
         }
-        generateButton.addOnCheckedChangeListener { _, on ->
-            if (syncing) return@addOnCheckedChangeListener
-            if (on) startGenerate() else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                com.bearinmind.equalizer314.audio.SubBassService.stop(this)
-            }
-        }
-        octaveButton.addOnCheckedChangeListener { _, on ->
-            if (!syncing) save(Epicenter.settings.copy(octaveDown = on))
-        }
+        autoButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(auto = on)) }
         sweepSlider.addOnChangeListener { _, v, fromUser ->
             sweepValue.text = getString(R.string.epic_hz, v.toInt())
             if (fromUser && !syncing) save(Epicenter.settings.copy(sweepHz = v))
@@ -160,110 +165,38 @@ class EpicenterActivity : AppCompatActivity() {
         bindService(Intent(this, EqService::class.java), serviceConnection, BIND_AUTO_CREATE)
     }
 
-    // ---- GERAR: record permission → Android's "start recording?" consent → SubBassService ----
-
-    private val generateConsent = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val data = result.data
-        if (result.resultCode == RESULT_OK && data != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            androidx.core.content.ContextCompat.startForegroundService(
-                this,
-                Intent(this, com.bearinmind.equalizer314.audio.SubBassService::class.java)
-                    .setAction(com.bearinmind.equalizer314.audio.SubBassService.ACTION_START)
-                    .putExtra(com.bearinmind.equalizer314.audio.SubBassService.EXTRA_RESULT_CODE, result.resultCode)
-                    .putExtra(com.bearinmind.equalizer314.audio.SubBassService.EXTRA_RESULT_DATA, data)
-            )
-        }
-        syncGenerate()
-    }
-
-    private val generateRecordPermission = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            BassAnalyzer.stop(OWNER); BassAnalyzer.start(OWNER)
-            requestGenerateConsent()
-        } else {
-            android.widget.Toast.makeText(this, getString(R.string.epic_generate_needs_record), android.widget.Toast.LENGTH_LONG).show()
-            syncGenerate()
-        }
-    }
-
-    private val generateStateReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: Intent?) = syncGenerate()
-    }
-
-    private fun startGenerate() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-            android.widget.Toast.makeText(this, getString(R.string.epic_generate_needs_android_10), android.widget.Toast.LENGTH_LONG).show()
-            syncGenerate()
-            return
-        }
-        if (!hasRecordPermission()) generateRecordPermission.launch(android.Manifest.permission.RECORD_AUDIO)
-        else requestGenerateConsent()
-    }
-
-    private fun requestGenerateConsent() {
-        val mpm = getSystemService(android.media.projection.MediaProjectionManager::class.java) ?: return syncGenerate()
-        // Android 14+: preselect the whole device; a single-app share would capture nothing else.
-        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
-        } else {
-            mpm.createScreenCaptureIntent()
-        }
-        try { generateConsent.launch(intent) } catch (_: Exception) { syncGenerate() }
-    }
-
-    private fun syncGenerate() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-            generateButton.isEnabled = false
-            return
-        }
-        val svc = com.bearinmind.equalizer314.audio.SubBassService
-        syncing = true
-        generateButton.isChecked = svc.isRunning
-        syncing = false
-        generateStatus.text = when (svc.status) {
-            com.bearinmind.equalizer314.audio.SubBassService.Status.STARTING -> getString(R.string.epic_generate_starting)
-            com.bearinmind.equalizer314.audio.SubBassService.Status.RUNNING -> getString(R.string.epic_generate_running)
-            com.bearinmind.equalizer314.audio.SubBassService.Status.FAILED -> getString(
-                R.string.epic_generate_stopped,
-                getString(if (svc.lastError == "revoked") R.string.epic_generate_err_revoked else R.string.epic_generate_err_capture)
-            )
-            else -> ""
-        }
-        generateStatus.visibility = if (generateStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-    }
-
     private fun hasRecordPermission() =
         checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_RECORD && hasRecordPermission()) {
-            // The analyzer failed to open without the permission: reopen it, and let AUTO start tracking.
+            // The meter failed to open without the permission: reopen it (the generator shares it).
             BassAnalyzer.stop(OWNER); BassAnalyzer.start(OWNER)
-            eqService?.dynamicsManager?.applyEpicenter()
         }
         syncStatus()
     }
 
-    /** Saves and pushes to the live effect (curve + MBC bass band rewritten in place). */
+    /** Saves; the generator reads the settings live, and runs exactly while the Epicenter is on. */
     private fun save(s: Epicenter.Settings) {
         Epicenter.settings = s
         eqPrefs.saveEpicenter(s)
-        eqService?.dynamicsManager?.applyEpicenter()
-        applyEnabledLook(s)
+        applyRunState(s)
+        applyLook(s)
         BottomNavHelper.updateStatus(this, eqPrefs)
         syncStatus()
     }
 
-    /** AUTO dims SWEEP (it follows the note), like the reference dims its locked controls. */
-    private fun applyEnabledLook(s: Epicenter.Settings) {
+    private fun applyRunState(s: Epicenter.Settings) {
+        if (s.enabled && !SubSynthService.running) SubSynthService.start(this)
+        else if (!s.enabled && SubSynthService.running) SubSynthService.stop(this)
+    }
+
+    /** AUTO dims SWEEP and WIDE (any note is followed), like the reference dims its locked controls. */
+    private fun applyLook(s: Epicenter.Settings) {
         sweepSlider.isEnabled = !s.auto
-        findViewById<View>(R.id.epicSweepSliderLabel).alpha = if (s.auto) 0.5f else 1f
-        sweepValue.alpha = if (s.auto) 0.7f else 1f
+        wideSlider.isEnabled = !s.auto
+        for (id in intArrayOf(R.id.epicSweepSliderLabel, R.id.epicWideSliderLabel)) findViewById<View>(id).alpha = if (s.auto) 0.5f else 1f
         val icon = findViewById<android.widget.ImageButton>(R.id.navEpicenterButton)
         icon.imageTintList = android.content.res.ColorStateList.valueOf(
             if (s.enabled) com.google.android.material.color.MaterialColors.getColor(
@@ -278,7 +211,6 @@ class EpicenterActivity : AppCompatActivity() {
         syncing = true
         masterSwitch.isChecked = s.enabled
         autoButton.isChecked = s.auto
-        octaveButton.isChecked = s.octaveDown
         sweepSlider.value = Math.round(s.sweepHz.coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)).toFloat()
         wideSlider.value = Math.round(s.widePct.coerceIn(0f, 100f)).toFloat()
         levelSlider.value = Math.round(s.levelPct.coerceIn(0f, 100f)).toFloat()
@@ -286,20 +218,15 @@ class EpicenterActivity : AppCompatActivity() {
         sweepValue.text = getString(R.string.epic_hz, sweepSlider.value.toInt())
         wideValue.text = getString(R.string.epic_pct, wideSlider.value.toInt())
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
-        applyEnabledLook(s)
+        // On after a restart (process killed): the generator comes back with the screen.
+        applyRunState(s)
+        applyLook(s)
         BottomNavHelper.updateStatus(this, eqPrefs)
         syncStatus()
     }
 
     private fun syncStatus() {
-        val dm = eqService?.dynamicsManager
-        statusText.text = when {
-            !Epicenter.settings.enabled -> ""
-            dm != null && !dm.isActive -> getString(R.string.epic_status_power_off)
-            !hasRecordPermission() -> getString(R.string.epic_status_no_meter)
-            eqPrefs.getMbcEnabled() -> getString(R.string.epic_status_compressor)
-            else -> ""
-        }
+        statusText.text = if (Epicenter.settings.enabled && !hasRecordPermission()) getString(R.string.epic_status_no_meter) else ""
         statusText.visibility = if (statusText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
@@ -309,20 +236,15 @@ class EpicenterActivity : AppCompatActivity() {
         BottomNavHelper.setPowerFabInstant(this, eqPrefs.getPowerState())
         BottomNavHelper.updateHighlight(this, NavScreen.EPICENTER)
         BassAnalyzer.start(OWNER)
+        ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(SubSynthService.ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
         handler.post(tick)
-        androidx.core.content.ContextCompat.registerReceiver(
-            this, generateStateReceiver,
-            android.content.IntentFilter(com.bearinmind.equalizer314.audio.SubBassService.ACTION_STATE),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        syncGenerate()
     }
 
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(tick)
         BassAnalyzer.stop(OWNER)
-        try { unregisterReceiver(generateStateReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(stateReceiver) } catch (_: Exception) {}
     }
 
     override fun onDestroy() {

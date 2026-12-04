@@ -1,0 +1,183 @@
+package com.bearinmind.equalizer314.audio
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.os.Build
+import android.os.IBinder
+import android.os.Process
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.bearinmind.equalizer314.EpicenterActivity
+import com.bearinmind.equalizer314.R
+import com.bearinmind.equalizer314.dsp.Epicenter
+import com.bearinmind.equalizer314.dsp.SubSynth
+
+/**
+ * Epicenter generator: follows the bass note through [BassAnalyzer] (session-0 Visualizer: sees Spotify too, no
+ * screen capture) and plays the generated sub-octave ([SubSynth]) on its own media stream, on top of the music.
+ */
+class SubSynthService : Service() {
+
+    companion object {
+        private const val TAG = "SubSynth"
+        private const val OWNER = "epicenter-generator"
+        const val ACTION_STOP = "com.bearinmind.equalizer314.SUBSYNTH_STOP"
+        /** Package-local broadcast when the service starts or stops. */
+        const val ACTION_STATE = "com.bearinmind.equalizer314.SUBSYNTH_STATE"
+        private const val CHANNEL_ID = "epicenter_generator_channel"
+        private const val NOTIFICATION_ID = 33
+        private const val CHUNK_FRAMES = 256
+        private const val IDLE_PAUSE_MS = 3000
+
+        @Volatile var running = false
+            private set
+
+        fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, SubSynthService::class.java))
+
+        fun stop(context: Context) = context.stopService(Intent(context, SubSynthService::class.java))
+    }
+
+    @Volatile private var active = false
+    private var thread: Thread? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            Epicenter.settings = Epicenter.settings.copy(enabled = false)
+            com.bearinmind.equalizer314.state.EqPreferencesManager(this).saveEpicenter(Epicenter.settings)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (active) return START_NOT_STICKY
+        try {
+            createChannel()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (e: Exception) {
+            Log.w(TAG, "startForeground refused", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        active = true
+        running = true
+        sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
+        val fs = (getSystemService(AudioManager::class.java)
+            .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000).coerceIn(44100, 48000)
+        val synth = SubSynth(fs)
+        BassAnalyzer.onNote = { hz, amp ->
+            val s = Epicenter.settings
+            if (hz > 0f && Epicenter.accepts(s, hz)) {
+                val sub = Epicenter.subHz(hz)
+                synth.setTarget(sub, amp * Epicenter.gain(s))
+                BassAnalyzer.excludeHz = sub
+                Epicenter.liveNoteHz = hz
+            }
+        }
+        BassAnalyzer.start(OWNER)
+        thread = Thread({ runEngine(synth, fs) }, "EpicenterGenerator").also { it.start() }
+        return START_NOT_STICKY
+    }
+
+    private fun runEngine(synth: SubSynth, fs: Int) {
+        runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+        var track: AudioTrack? = null
+        try {
+            val t = buildTrack(fs); track = t
+            t.play()
+            val out = FloatArray(CHUNK_FRAMES * 2)
+            var silentFrames = 0
+            var paused = false
+            while (active) {
+                synth.render(out, CHUNK_FRAMES)
+                if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
+                if (silentFrames > fs * IDLE_PAUSE_MS / 1000) {
+                    // Nothing to play: stop the stream (no idle output keeping the audio HAL awake), poll for a note.
+                    if (!paused) { t.pause(); t.flush(); paused = true; Epicenter.liveNoteHz = 0f; BassAnalyzer.excludeHz = 0f }
+                    Thread.sleep(20)
+                    continue
+                }
+                if (paused) { t.play(); paused = false }
+                t.write(out, 0, out.size, AudioTrack.WRITE_BLOCKING)
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "generator stopped", e)
+        } finally {
+            try { track?.stop() } catch (_: Throwable) {}
+            track?.release()
+        }
+    }
+
+    // Media stream; the session-0 EQ and limiter process it like any other app's audio.
+    private fun buildTrack(fs: Int): AudioTrack {
+        val min = AudioTrack.getMinBufferSize(fs, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+        return AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(fs)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
+            )
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(min, CHUNK_FRAMES * 8 * 2))
+            .build()
+    }
+
+    override fun onDestroy() {
+        active = false
+        BassAnalyzer.onNote = null
+        BassAnalyzer.excludeHz = 0f
+        BassAnalyzer.stop(OWNER)
+        thread?.join(1000)
+        thread = null
+        Epicenter.liveNoteHz = 0f
+        running = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
+        super.onDestroy()
+    }
+
+    private fun createChannel() {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.epic_generator_channel), NotificationManager.IMPORTANCE_LOW)
+                .apply { setShowBadge(false) }
+        )
+    }
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, EpicenterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getService(
+            this, 0, Intent(this, SubSynthService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_nav_epicenter)
+            .setContentTitle(getString(R.string.epic_generator_notif))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setSilent(true)
+            .addAction(R.drawable.ic_nav_power, getString(R.string.turn_off), stop)
+            .build()
+    }
+}

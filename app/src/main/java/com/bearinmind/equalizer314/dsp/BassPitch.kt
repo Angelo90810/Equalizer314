@@ -33,8 +33,9 @@ class BassPitch(private val minHz: Int = Epicenter.SWEEP_MIN.toInt(), private va
         tableFs = fs; tableN = n
     }
 
-    /** Returns (frequency Hz, amplitude) of the strongest candidate, or (0, 0) for a silent window. */
-    fun estimate(x: FloatArray, fs: Int): Pair<Float, Float> {
+    /** Returns (frequency Hz, amplitude) of the strongest candidate, or (0, 0) for a silent window. Candidates within
+     *  ±8 % of [excludeHz] are skipped (our own generated sub is in the output the Visualizer reads). */
+    fun estimate(x: FloatArray, fs: Int, excludeHz: Float = 0f): Pair<Float, Float> {
         val n = x.size
         if (n < 64 || fs <= 0) return 0f to 0f
         tables(fs, n)
@@ -43,6 +44,7 @@ class BassPitch(private val minHz: Int = Epicenter.SWEEP_MIN.toInt(), private va
         var bestHz = 0; var bestAmp2 = 0.0
         val nD = n.toDouble()
         for (k in cosT.indices) {
+            if (excludeHz > 0f && kotlin.math.abs(minHz + k - excludeHz) <= 0.08f * excludeHz) continue
             val c = cosT[k]; val s = sinT[k]
             var xc = 0.0; var xs = 0.0
             for (i in 0 until n) { val v = x[i].toDouble(); xc += v * c[i]; xs += v * s[i] }
