@@ -37,6 +37,7 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
     private lateinit var octaveButton: MaterialButton
+    private lateinit var testButton: MaterialButton
     private lateinit var statusText: TextView
     private lateinit var genStatus: TextView
     private lateinit var spectrum: BassSpectrumView
@@ -79,11 +80,12 @@ class EpicenterActivity : AppCompatActivity() {
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
             val note = Epicenter.liveNoteHz
-            // Marker = the frequency being generated (an octave below the note); SWEEP's sub while idle.
+            val sub = Epicenter.liveSubHz
+            // Marker = the frequency being generated right now (fixed on SWEEP in manual mode).
             spectrum.markerHz = when {
                 !s.enabled -> 0f
-                note > 0f -> Epicenter.subHz(note, s.octaveDown)
-                else -> s.sweepHz
+                sub > 0f -> sub
+                else -> Epicenter.subHz(s.sweepHz, s.octaveDown)
             }
             if (s.auto && note > 0f) {
                 syncing = true
@@ -92,10 +94,11 @@ class EpicenterActivity : AppCompatActivity() {
                 sweepValue.text = getString(R.string.epic_hz, Math.round(note))
             }
             genStatus.text = when {
+                Epicenter.testTone -> getString(R.string.epic_test_on)
                 !s.enabled || !SubSynthService.running -> ""
-                note > 0f -> if (s.octaveDown)
-                    getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.subHz(note, true)))
-                else getString(R.string.epic_following_on_note, Math.round(note))
+                Epicenter.liveSubHz > 0f -> if (s.auto && note > 0f)
+                    getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.liveSubHz))
+                else getString(R.string.epic_following_on_note, Math.round(Epicenter.liveSubHz))
                 BassAnalyzer.detectedHz > 0f -> getString(R.string.epic_note_outside,
                     Math.round(BassAnalyzer.detectedHz), Math.round(s.sweepHz))
                 else -> getString(R.string.epic_no_note)
@@ -118,6 +121,7 @@ class EpicenterActivity : AppCompatActivity() {
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
         octaveButton = findViewById(R.id.epicOctaveButton)
+        testButton = findViewById(R.id.epicTestButton)
         statusText = findViewById(R.id.epicStatus)
         genStatus = findViewById(R.id.epicGenStatus)
         spectrum = findViewById(R.id.epicSpectrum)
@@ -150,11 +154,26 @@ class EpicenterActivity : AppCompatActivity() {
 
         masterSwitch.setOnCheckedChangeListener { _, on ->
             if (syncing) return@setOnCheckedChangeListener
-            if (on && !hasRecordPermission()) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_RECORD)
+            if (on && !hasRecordPermission()) {
+                // Don't start without the permission: a running generator with no meter looks exactly like
+                // "turned on but nothing happens".
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_RECORD)
+                syncing = true
+                masterSwitch.isChecked = false
+                syncing = false
+                return@setOnCheckedChangeListener
+            }
             save(Epicenter.settings.copy(enabled = on))
         }
         autoButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(auto = on)) }
         octaveButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(octaveDown = on)) }
+        testButton.addOnCheckedChangeListener { _, on ->
+            Epicenter.testTone = on
+            // Standalone: the tone must sound even with the master switch off.
+            if (on && !SubSynthService.running) SubSynthService.start(this)
+            else if (!on && !Epicenter.settings.enabled && SubSynthService.running) SubSynthService.stop(this)
+            syncStatus()
+        }
         sweepSlider.addOnChangeListener { _, v, fromUser ->
             sweepValue.text = getString(R.string.epic_hz, v.toInt())
             if (fromUser && !syncing) save(Epicenter.settings.copy(sweepHz = v))
@@ -178,8 +197,10 @@ class EpicenterActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_RECORD && hasRecordPermission()) {
-            // The meter failed to open without the permission: reopen it (the generator shares it).
+            // The meter failed to open without the permission: reopen it (the generator shares it), and finish the
+            // switch-on the user asked for before the permission dialog appeared.
             BassAnalyzer.stop(OWNER); BassAnalyzer.start(OWNER)
+            if (masterSwitch.isChecked) save(Epicenter.settings.copy(enabled = true))
         }
         syncStatus()
     }
@@ -218,6 +239,7 @@ class EpicenterActivity : AppCompatActivity() {
         syncing = true
         masterSwitch.isChecked = s.enabled
         autoButton.isChecked = s.auto
+        testButton.isChecked = Epicenter.testTone
         octaveButton.isChecked = s.octaveDown
         sweepSlider.value = Math.round(s.sweepHz.coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)).toFloat()
         wideSlider.value = Math.round(s.widePct.coerceIn(0f, 100f)).toFloat()

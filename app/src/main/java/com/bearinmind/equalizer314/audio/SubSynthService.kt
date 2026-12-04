@@ -78,22 +78,23 @@ class SubSynthService : Service() {
             .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000).coerceIn(44100, 48000)
         val synth = SubSynth(fs)
         var lastLogged = ""
-        BassAnalyzer.onNote = { hz, amp ->
+        BassAnalyzer.onNote = setOnNote@{ hz, amp ->
             val s = Epicenter.settings
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) {
-                val sub = Epicenter.subHz(hz, s.octaveDown)
+                val sub = Epicenter.generationHz(s, hz)
                 synth.setTarget(sub, amp * Epicenter.gain(s))
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
-                BassAnalyzer.excludeHz = if (s.octaveDown) sub else 0f
+                BassAnalyzer.excludeHz = if (s.octaveDown && s.auto) sub else 0f
                 Epicenter.liveNoteHz = hz
-            } else if (!accepted && synth.level < 1e-5) {
-                BassAnalyzer.excludeHz = 0f
+                Epicenter.liveSubHz = sub
+            } else {
+                if (synth.level < 1e-5) { BassAnalyzer.excludeHz = 0f; Epicenter.liveSubHz = 0f }
             }
             // One line per note change, at I level (MIUI's logger drops debug lines).
             val tag = "%.0f".format(hz)
-            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted sub=${"%.0f".format(if (accepted) Epicenter.subHz(hz, s.octaveDown) else 0f)}")}
+            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted sub=${"%.0f".format(if (accepted) Epicenter.generationHz(s, hz) else 0f)}")}
         }
         BassAnalyzer.start(OWNER)
         thread = Thread({ runEngine(synth, fs) }, "EpicenterGenerator").also { it.start() }
@@ -109,7 +110,15 @@ class SubSynthService : Service() {
             val out = FloatArray(CHUNK_FRAMES * 2)
             var silentFrames = 0
             var paused = false
+            var announced = false
             while (active) {
+                if (Epicenter.testTone) {
+                    // Diagnostic: a constant 90 Hz tone at -6 dBFS, independent of note tracking and pauses.
+                    synth.setTarget(90f, 0.5f)
+                    if (paused) { t.play(); paused = false }
+                    silentFrames = 0
+                    if (!announced) { announced = true; Log.i(TAG, "test tone on, fs=$fs") }
+                }
                 synth.render(out, CHUNK_FRAMES)
                 if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
                 if (silentFrames > fs * IDLE_PAUSE_MS / 1000) {
@@ -157,6 +166,7 @@ class SubSynthService : Service() {
         thread?.join(1000)
         thread = null
         Epicenter.liveNoteHz = 0f
+        Epicenter.liveSubHz = 0f
         running = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))

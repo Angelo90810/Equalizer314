@@ -481,6 +481,7 @@
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">SUB-BASS GENERATOR</string>
     <string name="epic_auto">AUTO</string>
+    <string name="epic_test">TEST</string>
     <string name="epic_octave_down">OCTAVE −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
@@ -497,4 +498,5 @@
     <string name="epic_generator_notif">Epicenter generating sub-bass</string>
     <string name="epic_note_outside">Note %1$d Hz detected, but outside the SWEEP band (SWEEP at %2$d Hz): set SWEEP to %1$d Hz, or use AUTO</string>
     <string name="epic_no_note">Waiting for a bass note (play something with bass)</string>
+    <string name="epic_test_on">Diagnostic: constant 90 Hz tone, independent of everything. If you hear it, the generator works and the problem is level or frequency.</string>
 </resources>

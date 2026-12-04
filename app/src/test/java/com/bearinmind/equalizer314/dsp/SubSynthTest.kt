@@ -42,7 +42,7 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // Soft ceiling: 0.6·tanh(0.3 / 0.6) ≈ 0.277.
+        // Soft ceiling: 0.6·tanh(0.3 / 0.6) ≈ 0.277 (the target is set directly; LEVEL doesn't enter here).
         assertEquals(0.277, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 

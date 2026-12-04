@@ -27,14 +27,20 @@ object Epicenter {
 
     const val SWEEP_MIN = 40f
     const val SWEEP_MAX = 120f
-    /** Sub amplitude per unit of note amplitude at LEVEL 100 %. */
-    const val MAX_GAIN = 2f
+    /** Sub amplitude per unit of note amplitude at LEVEL 100 % (the soft ceiling keeps the sum from clipping). */
+    const val MAX_GAIN = 4f
 
     /** Shared by the UI and the generator (same process); loaded from prefs at app start. */
     @Volatile var settings = Settings()
 
     /** Note (Hz) the generator is following right now, 0 when idle. */
     @Volatile var liveNoteHz = 0f
+
+    /** Frequency the generator is playing right now (Hz), 0 when idle. */
+    @Volatile var liveSubHz = 0f
+
+    /** Diagnostic: a fixed 90 Hz test tone, independent of the note tracking. */
+    @Volatile var testTone = false
 
     /** Half-width of the SWEEP band in octaves: 1/4 at WIDE 0 %, 1.25 at 100 % (a sixth of an octave missed most
      *  real bass notes: the fit wanders ±10 Hz below 60 Hz, and the band needs room for it). */
@@ -52,4 +58,8 @@ object Epicenter {
 
     fun subHz(noteHz: Float, octaveDown: Boolean = settings.octaveDown): Float =
         if (octaveDown) noteHz / 2f else noteHz
+
+    /** Frequency to generate: always the note, like the real Epicenter (an octave below it in subwoofer mode, else
+     *  on it). SWEEP/WIDE choose which notes are accepted; the sub tracks them as they pass. */
+    fun generationHz(s: Settings, noteHz: Float): Float = subHz(noteHz, s.octaveDown)
 }

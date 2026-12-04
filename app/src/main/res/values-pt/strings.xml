@@ -479,6 +479,7 @@
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">GERADOR DE SUBGRAVE</string>
     <string name="epic_auto">AUTO</string>
+    <string name="epic_test">TESTE</string>
     <string name="epic_octave_down">OITAVA −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
@@ -495,4 +496,5 @@
     <string name="epic_generator_notif">Epicenter gerando subgrave</string>
     <string name="epic_note_outside">Nota %1$d Hz detectada, mas fora da faixa do SWEEP (SWEEP em %2$d Hz): ajuste o SWEEP para %1$d Hz, ou use o AUTO</string>
     <string name="epic_no_note">Aguardando uma nota grave (toque música com grave)</string>
+    <string name="epic_test_on">Diagnóstico: tom constante de 90 Hz, independente de tudo. Se ouvir, o gerador funciona e o problema é nível ou frequência.</string>
 </resources>
