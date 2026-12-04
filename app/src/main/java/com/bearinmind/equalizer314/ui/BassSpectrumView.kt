@@ -68,9 +68,9 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
                 if (ratio < 0.9f || ratio > 1.1f) continue
                 // 1 at the centre of the sub's peak, 0 at ±10 % — the Hann window's main lobe is wide at 21 ms.
                 val w = 1 - abs(ratio - 1f) / 0.1f
-                val obs = pow(10f, db[i] / 20f).toDouble()
+                val obs = Math.pow(10.0, (db[i] / 20f).toDouble())
                 val sub = subLin * w
-                val orig = sqrt(max(0.0, obs * obs - sub * sub))
+                val orig = kotlin.math.sqrt(max(0.0, obs * obs - sub * sub))
                 original[i] = (20f * log10(max(orig, 1e-5)).toFloat())
             }
         }
