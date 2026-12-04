@@ -62,12 +62,14 @@ class SubOctaveSynthTest {
     @Test
     fun silentWithoutBass() {
         val out = run(stereo(80.0, 0.0), s, 80f)
-        assertTrue(out.all { abs(it) < 1e-4f })
+        // The 1 kHz tone's onset rings the band filter for a moment; after that, nothing is generated.
+        assertTrue(out.all { abs(it) < 0.05f })
+        assertTrue(out.copyOfRange(out.size / 2, out.size).all { abs(it) < 1e-4f })
     }
 
     @Test
     fun levelZeroIsSilentAndCeilingHolds() {
-        assertTrue(run(stereo(80.0, 0.3), s.copy(levelPct = 0f), 80f).all { abs(it) < 1e-4f })
+        assertTrue(run(stereo(80.0, 0.3), s.copy(levelPct = 0f), 80f).all { abs(it) < 1e-6f })
         assertTrue(run(stereo(80.0, 0.9), s.copy(levelPct = 100f), 80f).all { abs(it) <= SubOctaveSynth.CEILING.toFloat() + 1e-4f })
     }
 }
