@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.bearinmind.equalizer314.EpicenterActivity
 import com.bearinmind.equalizer314.R
 import com.bearinmind.equalizer314.dsp.Epicenter
+import kotlin.math.pow
 import com.bearinmind.equalizer314.dsp.SubSynth
 
 /**
@@ -78,12 +79,46 @@ class SubSynthService : Service() {
             .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000).coerceIn(44100, 48000)
         val synth = SubSynth(fs)
         var lastLogged = ""
+
+        /**
+         * Level compensation: the Visualizer's waveform scales with the media volume (AS_PLAYED), so at a low phone
+         * volume the note reads tiny and the generated sub would shrink with it. Divide by the stream's attenuation
+         * (and the app's preamp) so the sub keeps the same loudness relative to FULL volume; the ceiling keeps the
+         * result from clipping when the volume factor is small.
+         */
+        fun effAmp(noteAmp: Float): Float {
+            var factor = 1f
+            try {
+                val am = getSystemService(android.media.AudioManager::class.java)
+                if (am != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    val device = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).let { outs ->
+                        // API 33 added the AudioDeviceInfo overload; older builds take the device type (Int).
+                        outs.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                            ?: outs.firstOrNull { it.isSink && it.type != android.media.AudioDeviceInfo.TYPE_REMOTE_SUBMIX }
+                    }
+                    if (device != null) {
+                        // The Int overload is deprecated on API 33 but present everywhere; the AudioDeviceInfo
+                        // overload resolves ambiguously under AGP 8.2.
+                        @Suppress("DEPRECATION")
+                        val db = am.getStreamVolumeDb(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC),
+                            device.type,
+                        )
+                        factor = 10f.pow(db / 20f).coerceIn(0.03f, 1f)
+                    }
+                }
+            } catch (_: Throwable) {}
+            val preamp = 10f.pow(com.bearinmind.equalizer314.state.EqPreferencesManager(this).getPreampGain() / 20f)
+                .coerceIn(0.25f, 4f)
+            return noteAmp / factor * preamp
+        }
         BassAnalyzer.onNote = setOnNote@{ hz, amp ->
             val s = Epicenter.settings
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) {
                 val sub = Epicenter.generationHz(s, hz)
-                synth.setTarget(sub, amp * Epicenter.gain(s))
+                synth.setTarget(sub, effAmp(amp) * Epicenter.gain(s))
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
                 BassAnalyzer.excludeHz = if (s.octaveDown && s.auto) sub else 0f

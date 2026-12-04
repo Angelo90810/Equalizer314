@@ -70,7 +70,7 @@ object BassAnalyzer {
     private var window = FloatArray(0)
 
     /** Below this fitted amplitude the window counts as silence for tracking. */
-    private const val MIN_NOTE_AMP = 0.02f
+    private const val MIN_NOTE_AMP = 0.008f
 
     @Volatile private var lastCaptureMs = 0L
 
@@ -144,7 +144,7 @@ object BassAnalyzer {
             samples = FloatArray(n)
             window = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
         }
-        if (lastWaveform?.size != n) lastWaveform = waveform.copyOf()
+        lastWaveform = waveform.copyOf()
         var peak = 0f
         for (i in 0 until n) {
             val v = ((waveform[i].toInt() and 0xFF) - 128) / 128f
