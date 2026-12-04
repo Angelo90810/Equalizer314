@@ -42,17 +42,17 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // The fixed real-sub shape is peak-normalized: fundamental = 0.3 x 1.0 / 1.37.
-        assertEquals(0.219, amp(out, fs / 2, fs, 41.0), 0.02)
+        // The fixed real-sub shape is peak-normalized: fundamental = 0.3 / 1.446 (the tanh bend keeps it ~0.204).
+        assertEquals(0.204, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 
     @Test
     fun theShapeIsTheRealSubModel() {
-        // Dominant fundamental + a SAFE BASS quarter of octave-up (the reference's own sub carries ~20-25 % 2nd):
-        // pk = 1 + 0.25 + 0.12 = 1.37, so at drive 0.3 the fundamental lands at 0.219 and the 2nd at a quarter.
+        // The measured reference ratios at 41 Hz: h2 = 0.215, h3 = 0.141, h4 = 0.09 -> pk = 1.446; the slight
+        // tanh bend lands the fundamental at ~0.204 and the 2nd at ~0.044.
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        assertEquals(0.219, amp(out, fs / 2, fs, 41.0), 0.02)
-        assertEquals(0.055, amp(out, fs / 2, fs, 82.0), 0.015)
+        assertEquals(0.204, amp(out, fs / 2, fs, 41.0), 0.02)
+        assertEquals(0.044, amp(out, fs / 2, fs, 82.0), 0.015)
     }
 
     @Test

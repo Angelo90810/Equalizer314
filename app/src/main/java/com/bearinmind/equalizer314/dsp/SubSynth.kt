@@ -16,21 +16,19 @@ class SubSynth(private val fs: Int) {
     companion object {
         const val CEILING = 0.85
 
-        /** Real-sub mode's shape: dominant fundamental + 1/4 octave-up (SAFE BASS). */
-        val SAFE_BASS_MIX = floatArrayOf(1f, 0.25f, 0.12f, 0f)
+        /**
+         * The reference sub's measured harmonic ratios (45 frames of its output, sub at 25-50 Hz): the octave-up
+         * is ~26 % of the fundamental (a little more on deep subs, ~0.30 at 30 Hz, a little less on shallow
+         * ones, ~0.18 at 50 Hz), the 3rd ~14 %, the 4th ~9 % — nearly constant with frequency.
+         */
+        fun mix(hz: Double): FloatArray {
+            val f = hz.toFloat().coerceIn(20f, 120f)
+            return floatArrayOf(1f, (0.42f - 0.005f * f), (0.19f - 0.0012f * f), 0.09f)
+        }
 
         // Tuned for intra-auricular phones, per generated frequency: below ~55 Hz the driver can't reproduce the
         // fundamental, so the harmonics carry the sensation (the ear rebuilds the low note from them); at 60-120 Hz
         // the fundamental plays and the harmonics only add punch.
-        fun mix(hz: Double): FloatArray {
-            val w = ((hz - 30.0) / 25.0).coerceIn(0.0, 1.0) // 0 = deep sub (26-55 Hz), 1 = note range (55+)
-            return floatArrayOf(
-                (0.45f + 0.55f * w.toFloat()),   // fundamental (heavier deep range - more felt bass)
-                (1.00f - 0.55f * w.toFloat()),   // 2nd (the note itself)
-                (0.60f - 0.30f * w.toFloat()),   // 3rd
-                (0.30f - 0.15f * w.toFloat()),   // 4th
-            )
-        }
         const val HOLD_S = 0.15
         private const val GLIDE_MS = 60.0
         private const val ATTACK_MS = 8.0
@@ -102,9 +100,8 @@ class SubSynth(private val fs: Int) {
             pendingPhaseErr *= (1.0 - 1.0 / 12000.0)
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            // The whole Epicenter is the real-sub model: dominant fundamental + a SAFE BASS quarter of octave-up
-            // (the reference's own measured sub carries ~20-25 % of 2nd harmonic - small drivers need it).
-            val m = SAFE_BASS_MIX
+            // The real-sub model with the reference's measured harmonic ratios.
+            val m = mix(hz)
             val wave = m[0] * sin(phase) + m[1] * sin(2 * phase) + m[2] * sin(3 * phase) + m[3] * sin(4 * phase)
             // The LEVEL (and the preamp) must stay effective across the whole range: the composite's shape is
             // fixed (normalized by its worst-case peak) and only the OUTPUT amplitude scales with "amp" —
