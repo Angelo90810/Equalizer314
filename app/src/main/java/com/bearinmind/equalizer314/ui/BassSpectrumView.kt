@@ -11,6 +11,7 @@ import android.util.AttributeSet
 import android.view.View
 import com.google.android.material.color.MaterialColors
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
@@ -32,6 +33,13 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
     var markerHz = 55f
         set(v) { field = v; invalidate() }
     private var shownMarkerHz = 0f
+
+    /** The accepted band (WIDE) drawn as a shaded zone; it moves with SWEEP in AUTO. 0 hides it. */
+    var bandCenterHz = 0f
+        set(v) { field = v; invalidate() }
+    var bandHalfOct = 0.25f
+        set(v) { field = v; invalidate() }
+    private var shownBandCenter = 0f
 
     private val density = resources.displayMetrics.density
     private val primary = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary, 0xFFE0A030.toInt())
@@ -105,6 +113,18 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
             val xx = x(f, w)
             canvas.drawLine(xx, top, xx, top + h, gridPaint)
             canvas.drawText(f.toInt().toString(), xx, top + h + 14 * density, labelPaint)
+        }
+        // Shaded WIDE band: from center/2^half to center×2^half (clipped to the view's range).
+        if (bandCenterHz > 0f) {
+            shownBandCenter = if (shownBandCenter <= 0f) bandCenterHz
+                else kotlin.math.exp(ln(shownBandCenter) + 0.25f * (ln(bandCenterHz) - ln(shownBandCenter)))
+            if (abs(shownBandCenter - bandCenterHz) > 0.05f) postInvalidateOnAnimation() else shownBandCenter = bandCenterHz
+            val half = bandHalfOct.toDouble()
+            val lo = x((shownBandCenter * Math.pow(2.0, -half)).toFloat().coerceAtLeast(fMin), w)
+            val hi = x((shownBandCenter * Math.pow(2.0, half)).toFloat().coerceAtMost(fMax), w)
+            pillPaint.alpha = 28
+            canvas.drawRect(lo, top, hi, top + h, pillPaint)
+            pillPaint.alpha = 70
         }
         if (freqs.isNotEmpty()) {
             // Outline: the music without the generated sub (dim), drawn under the boosted curve.

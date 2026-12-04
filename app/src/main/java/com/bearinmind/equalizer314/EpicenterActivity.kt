@@ -93,6 +93,9 @@ class EpicenterActivity : AppCompatActivity() {
                 syncing = false
                 sweepValue.text = getString(R.string.epic_hz, Math.round(note))
             }
+            // The WIDE band rides with SWEEP: shaded on the spectrum, moving in AUTO.
+            spectrum.bandCenterHz = if (s.enabled) (if (s.auto && note > 0f) note else s.sweepHz) else 0f
+            spectrum.bandHalfOct = Epicenter.halfWidthOct(s)
             genStatus.text = when {
                 Epicenter.testTone -> getString(R.string.epic_test_on)
                 !s.enabled || !SubSynthService.running -> ""
