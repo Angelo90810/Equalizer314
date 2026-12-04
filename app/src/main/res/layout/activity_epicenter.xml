@@ -254,7 +254,7 @@
                         android:id="@+id/epicSweepSlider"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:valueFrom="40"
+                        android:valueFrom="20"
                         android:valueTo="120"
                         android:stepSize="1"
                         android:value="55"

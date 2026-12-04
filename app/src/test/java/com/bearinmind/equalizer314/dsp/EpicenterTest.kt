@@ -25,7 +25,9 @@ class EpicenterTest {
         val auto = s.copy(auto = true)
         assertTrue(Epicenter.accepts(auto, 41f))
         assertTrue(Epicenter.accepts(auto, 119f))
-        assertFalse(Epicenter.accepts(auto, 30f))
+        // The range reaches down to 20 Hz, so a real sub can be generated at 10 Hz.
+        assertTrue(Epicenter.accepts(auto, 21f))
+        assertFalse(Epicenter.accepts(auto, 15f))
     }
 
     @Test

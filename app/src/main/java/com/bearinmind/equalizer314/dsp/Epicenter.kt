@@ -28,7 +28,7 @@ object Epicenter {
         val subwoofer: Boolean = false,
     )
 
-    const val SWEEP_MIN = 40f
+    const val SWEEP_MIN = 20f
     const val SWEEP_MAX = 120f
     /** Sub amplitude per unit of note amplitude at LEVEL 100 % (the soft ceiling keeps the sum from clipping). */
     const val MAX_GAIN = 8f

@@ -10,7 +10,9 @@ import kotlin.math.sin
  * this works with barely one period in the window, but below ~60 Hz a 21 ms window holds less than 1.3 periods and
  * single estimates scatter, so callers take the median of several.
  */
-class BassPitch(private val minHz: Int = Epicenter.SWEEP_MIN.toInt(), private val maxHz: Int = Epicenter.SWEEP_MAX.toInt()) {
+// The pitch search stays at 40-120 Hz: below ~40 Hz a 21 ms window can't separate candidates reliably
+// (rumble would hijack AUTO). The 20 Hz generation range lives at the SWEEP slider (manual) instead.
+class BassPitch(private val minHz: Int = 40, private val maxHz: Int = Epicenter.SWEEP_MAX.toInt()) {
 
     private var tableFs = 0
     private var tableN = 0
