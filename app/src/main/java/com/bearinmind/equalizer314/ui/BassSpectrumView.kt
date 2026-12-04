@@ -10,7 +10,6 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import com.google.android.material.color.MaterialColors
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -68,42 +67,20 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
     private val fill = Path()
     private val pill = RectF()
 
-    /** "Without the generated sub": the observed spectrum minus the sub's power around its frequency (and 2×). */
-    private var original = FloatArray(0)
-
-    /**
-     * "Music without the generated sub": removes ONLY the sub's fundamental from the SMOOTHED curve — same data as
-     * the fill, so the two curves never tear apart. The 2×/3× subtractions were cutting real music energy and
-     * drawing fake dips in the 150-225 Hz region; their remaining bump is small and honest.
-     */
-    private fun estimateOriginal(smoothedDb: FloatArray, subHz: Float, fundAmp: Float) {
-        original = smoothedDb.copyOf()
-        if (subHz <= 0f || fundAmp <= 1e-4f) return
-        val lobeHz = 94.0
-        val ampLin = fundAmp.toDouble()
-        for (i in freqs.indices) {
-            val offset = abs(freqs[i] - subHz)
-            if (offset >= lobeHz) continue
-            val w = cos(PI / 2.0 * (offset / lobeHz)) // Hann main-lobe amplitude shape: 1 at the centre, 0 at the edges
-            val obs = Math.pow(10.0, (smoothedDb[i] / 20f).toDouble())
-            val sub = ampLin * w
-            val orig = Math.sqrt(max(0.0, obs * obs - sub * sub))
-            original[i] = (20.0 * Math.log10(max(orig, 1e-5))).toFloat()
-        }
-    }
-
+ 
     /**
      * New frame: [db] at [f] (same length) — what plays, generated sub included — plus the sub itself
      * ([subHz], [subAmp] linear). Rises fast, falls slowly, like the reference.
      */
-    fun push(f: FloatArray, db: FloatArray, subHz: Float = 0f, fundAmp: Float = 0f) {
+    /**
+     * New frame: [db] at [f] (same length) — the reference's look: ONE curve, fast rise, punchy fall.
+     */
+    fun push(f: FloatArray, db: FloatArray) {
         if (freqs.size != f.size) { freqs = f.copyOf(); smoothed = FloatArray(f.size) { dbBottom } }
         for (i in db.indices) {
             val v = db[i].coerceIn(dbBottom, dbTop)
-            smoothed[i] = if (v > smoothed[i]) smoothed[i] + 0.6f * (v - smoothed[i]) else max(v, smoothed[i] - 1.2f)
+            smoothed[i] = if (v > smoothed[i]) smoothed[i] + 0.75f * (v - smoothed[i]) else max(v, smoothed[i] - 2.5f)
         }
-        // After the smoothing, so both curves share the same data (no tearing between outline and fill).
-        estimateOriginal(smoothed, subHz, fundAmp)
         invalidate()
     }
 
@@ -134,16 +111,6 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
             pillPaint.alpha = 70
         }
         if (freqs.isNotEmpty()) {
-            // Outline: the music without the generated sub (dim), drawn under the boosted curve.
-            if (original.isNotEmpty()) {
-                curve.reset()
-                val ostep = w / (original.size - 1)
-                for (i in original.indices) {
-                    val xx = i * ostep; val yy = y(original[i], top, h)
-                    if (i == 0) curve.moveTo(xx, yy) else curve.lineTo(xx, yy)
-                }
-                canvas.drawPath(curve, gridPaint)
-            }
             // Catmull-Rom through the points for the smooth look.
             curve.reset(); fill.reset()
             val pts = freqs.indices.map { x(freqs[it], w) to y(smoothed[it], top, h) }

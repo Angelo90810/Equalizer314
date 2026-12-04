@@ -72,7 +72,7 @@ class EpicenterActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
-            spectrum.push(BassAnalyzer.FREQS, BassAnalyzer.spectrumDb, SubSynthService.subHzNow, SubSynthService.subFundAmp)
+            spectrum.push(BassAnalyzer.FREQS, BassAnalyzer.spectrumDb)
             // Same estimate as the Limiter tab: peak over the limiter threshold.
             val gr = if (eqPrefs.getLimiterEnabled()) (BassAnalyzer.peakDb - eqPrefs.getLimiterThreshold()).coerceAtLeast(0f) else 0f
             grBar.grDb = gr
@@ -80,12 +80,11 @@ class EpicenterActivity : AppCompatActivity() {
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
             val note = Epicenter.liveNoteHz
-            val sub = Epicenter.liveSubHz
-            // Marker = the frequency being generated right now (fixed on SWEEP in manual mode).
+            // Marker = the note being followed (the reference's peak marker tracks the fundamental, not the sub).
             spectrum.markerHz = when {
                 !s.enabled -> 0f
-                sub > 0f -> sub
-                else -> Epicenter.subHz(s.sweepHz, s.octaveDown)
+                note > 0f -> note
+                else -> s.sweepHz
             }
             if (s.auto && note > 0f) {
                 syncing = true
