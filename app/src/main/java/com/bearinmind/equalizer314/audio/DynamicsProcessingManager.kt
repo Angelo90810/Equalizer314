@@ -31,6 +31,14 @@ class DynamicsProcessingManager {
         val effectiveFrameMs: Float get() = if (compatMode) COMPAT_FRAME_MS else frameDurationMs
         val effectiveInterleave: Boolean get() = !compatMode && interleaveEnabled
 
+        /**
+         * The preamp (plus the held auto-gain offset) that is LIVE on the effect right now. The Epicenter's
+         * generator scales the sub by it, so its volume tracks the preamp — but only while the engine is actually
+         * applying one: when the effect is off, the raw level already is the music's level, and a stale -20 dB
+         * pref must NOT crush the sub (that read as "the Epicenter ignores the preamp").
+         */
+        @Volatile var preampLiveDb: Float = 0f
+
         /** Writes MBC bands into any DP — disabled bands get neutral pass-through params (AOSP ignores inUse=false). */
         fun writeMbcBands(
             dp: DynamicsProcessing,
@@ -506,6 +514,7 @@ class DynamicsProcessingManager {
         // Channel offsets + preamp go on the input-gain stage, not into band gains (read now, so the latest preamp wins).
         val (leftOffsetDb, rightOffsetDb) = computeChannelOffsets()
         val preamp = preampGainDb.saneOr(0f, -20f, 20f)
+        preampLiveDb = preamp + lastAutoGainOffset
 
         Log.d(TAG, "[DUMP] preamp=${"%.2f".format(preamp)} dB, " +
             "autoGain=$autoGain (offset=${"%.2f".format(lastAutoGainOffset)} dB), " +
@@ -762,6 +771,7 @@ class DynamicsProcessingManager {
         currentBandCount = 0
         liveMbcBandCount = 0
         isActive = false
+        preampLiveDb = 0f
         Log.d(TAG, "DynamicsProcessing stopped")
     }
 }

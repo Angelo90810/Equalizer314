@@ -128,7 +128,9 @@ class SubSynthService : Service() {
                     }
                 }
             } catch (_: Throwable) {}
-            val preamp = 10f.pow(com.bearinmind.equalizer314.state.EqPreferencesManager(this).getPreampGain() / 20f)
+            // Only the preamp that is LIVE on the effect counts: with the engine off, the Visualizer's level
+            // already is the music's level, and the saved pref must not touch the sub.
+            val preamp = 10f.pow(com.bearinmind.equalizer314.audio.DynamicsProcessingManager.preampLiveDb / 20f)
                 .coerceIn(0.25f, 4f)
             return noteAmp / factor * preamp
         }
