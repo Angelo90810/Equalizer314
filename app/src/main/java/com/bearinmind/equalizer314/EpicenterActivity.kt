@@ -36,6 +36,7 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var eqPrefs: EqPreferencesManager
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
+    private lateinit var octaveButton: MaterialButton
     private lateinit var statusText: TextView
     private lateinit var genStatus: TextView
     private lateinit var spectrum: BassSpectrumView
@@ -81,7 +82,7 @@ class EpicenterActivity : AppCompatActivity() {
             // Marker = the frequency being generated (an octave below the note); SWEEP's sub while idle.
             spectrum.markerHz = when {
                 !s.enabled -> 0f
-                note > 0f -> Epicenter.subHz(note)
+                note > 0f -> Epicenter.subHz(note, s.octaveDown)
                 else -> s.sweepHz
             }
             if (s.auto && note > 0f) {
@@ -92,7 +93,9 @@ class EpicenterActivity : AppCompatActivity() {
             }
             genStatus.text = when {
                 !s.enabled || !SubSynthService.running -> ""
-                note > 0f -> getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.subHz(note)))
+                note > 0f -> if (s.octaveDown)
+                    getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.subHz(note, true)))
+                else getString(R.string.epic_following_on_note, Math.round(note))
                 BassAnalyzer.detectedHz > 0f -> getString(R.string.epic_note_outside,
                     Math.round(BassAnalyzer.detectedHz), Math.round(s.sweepHz))
                 else -> getString(R.string.epic_no_note)
@@ -114,6 +117,7 @@ class EpicenterActivity : AppCompatActivity() {
 
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
+        octaveButton = findViewById(R.id.epicOctaveButton)
         statusText = findViewById(R.id.epicStatus)
         genStatus = findViewById(R.id.epicGenStatus)
         spectrum = findViewById(R.id.epicSpectrum)
@@ -150,6 +154,7 @@ class EpicenterActivity : AppCompatActivity() {
             save(Epicenter.settings.copy(enabled = on))
         }
         autoButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(auto = on)) }
+        octaveButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(octaveDown = on)) }
         sweepSlider.addOnChangeListener { _, v, fromUser ->
             sweepValue.text = getString(R.string.epic_hz, v.toInt())
             if (fromUser && !syncing) save(Epicenter.settings.copy(sweepHz = v))
@@ -213,6 +218,7 @@ class EpicenterActivity : AppCompatActivity() {
         syncing = true
         masterSwitch.isChecked = s.enabled
         autoButton.isChecked = s.auto
+        octaveButton.isChecked = s.octaveDown
         sweepSlider.value = Math.round(s.sweepHz.coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)).toFloat()
         wideSlider.value = Math.round(s.widePct.coerceIn(0f, 100f)).toFloat()
         levelSlider.value = Math.round(s.levelPct.coerceIn(0f, 100f)).toFloat()

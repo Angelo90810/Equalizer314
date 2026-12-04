@@ -8,6 +8,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.widget.EditText
 import androidx.appcompat.app.AppCompatActivity
+import android.os.Build
+import com.bearinmind.equalizer314.audio.BassAnalyzer
 import com.bearinmind.equalizer314.audio.EqService
 import com.bearinmind.equalizer314.state.EqPreferencesManager
 import com.bearinmind.equalizer314.ui.LimiterCeilingView
@@ -287,7 +289,7 @@ class LimiterActivity : AppCompatActivity() {
             }
         }
         vizToggle.setOnClickListener {
-            if (visualizer != null) {
+            if (BassAnalyzer.running) {
                 stopMetering()
                 eqPrefs.saveSpectrumEnabled(false)
                 updateVizStyle(false)
@@ -444,7 +446,6 @@ class LimiterActivity : AppCompatActivity() {
         }
     }
 
-    private var visualizer: android.media.audiofx.Visualizer? = null
     @Volatile private var latestPeakDb = -96f
     @Volatile private var latestGrDb = 0f
     @Volatile private var latestLufsDb = -80f
@@ -469,42 +470,28 @@ class LimiterActivity : AppCompatActivity() {
             audioManager?.registerAudioPlaybackCallback(playbackCallback!!, null)
         }
 
-        // Visualizer — waveform callback stores latest peak
+        // Waveform / level meter: the shared session-0 Visualizer (BassAnalyzer) — a second Visualizer on session 0
+        // breaks this device's effect chain.
         latestPeakDb = -80f
         latestGrDb = 0f
-
-        try {
-            visualizer = android.media.audiofx.Visualizer(0).apply {
-                captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
-                scalingMode = android.media.audiofx.Visualizer.SCALING_MODE_AS_PLAYED
-                measurementMode = android.media.audiofx.Visualizer.MEASUREMENT_MODE_PEAK_RMS
-
-                setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(
-                        v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int
-                    ) {
-                        if (waveform == null || waveform.size < 32) return
-                        if (isMusicPlaying) {
-                            var maxSample = 0f
-                            for (b in waveform) {
-                                val sample = kotlin.math.abs(((b.toInt() and 0xFF) - 128) / 128f)
-                                if (sample > maxSample) maxSample = sample
-                            }
-                            val peakDb = if (maxSample > 0.0001f)
-                                (20f * kotlin.math.log10(maxSample)).coerceIn(-80f, 10f) else -80f
-                            val threshold = eqPrefs.getLimiterThreshold()
-                            latestPeakDb = peakDb
-                            latestGrDb = if (peakDb > threshold) -(peakDb - threshold) else 0f
-                            // K-weighted LUFS from the same waveform
-                            latestLufsDb = lufsProcessor.processWaveform(waveform)
-                        }
-                    }
-                    override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) {}
-                }, android.media.audiofx.Visualizer.getMaxCaptureRate(), true, false)
-
-                enabled = true
+        BassAnalyzer.addWaveListener("limiter-meter") { waveform, _ ->
+            if (waveform.size < 32) return@addWaveListener
+            if (isMusicPlaying) {
+                var maxSample = 0f
+                for (b in waveform) {
+                    val sample = kotlin.math.abs(((b.toInt() and 0xFF) - 128) / 128f)
+                    if (sample > maxSample) maxSample = sample
+                }
+                val peakDb = if (maxSample > 0.0001f)
+                    (20f * kotlin.math.log10(maxSample)).coerceIn(-80f, 10f) else -80f
+                val threshold = eqPrefs.getLimiterThreshold()
+                latestPeakDb = peakDb
+                latestGrDb = if (peakDb > threshold) -(peakDb - threshold) else 0f
+                // K-weighted LUFS from the same waveform
+                latestLufsDb = lufsProcessor.processWaveform(waveform)
             }
-        } catch (_: Exception) {}
+        }
+        BassAnalyzer.start("limiter-meter")
 
         // Single 33ms timer — pushes same data to BOTH graph AND ceiling (like MBC)
         meterRunnable?.let { meterHandler.removeCallbacks(it) }
@@ -526,6 +513,7 @@ class LimiterActivity : AppCompatActivity() {
                     val lufs = latestLufsDb
                     waveformView.pushFrame(peakDb, gr, lufs)
                     ceilingView.inputDb = peakDb
+ceilingView.inputDb = peakDb
                     ceilingView.grDb = gr
                 }
                 waveformView.invalidate()
@@ -538,17 +526,12 @@ class LimiterActivity : AppCompatActivity() {
     }
 
     private fun stopMetering() {
-        meterRunnable?.let { meterHandler.removeCallbacks(it) }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        BassAnalyzer.removeWaveListener("limiter-meter")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             playbackCallback?.let { audioManager?.unregisterAudioPlaybackCallback(it) }
         }
         playbackCallback = null
         audioManager = null
-        try {
-            visualizer?.enabled = false
-            visualizer?.release()
-        } catch (_: Exception) {}
-        visualizer = null
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -606,7 +589,7 @@ class LimiterActivity : AppCompatActivity() {
         com.bearinmind.equalizer314.ui.BottomNavHelper.setPowerFabInstant(this, eqPrefs.getPowerState())
         com.bearinmind.equalizer314.ui.BottomNavHelper.updateHighlight(this, com.bearinmind.equalizer314.ui.NavScreen.LIMITER)
         com.bearinmind.equalizer314.ui.BottomNavHelper.updateStatus(this, eqPrefs)
-        if (visualizer == null && eqPrefs.getSpectrumEnabled()) startMetering()
+        if (!BassAnalyzer.running && eqPrefs.getSpectrumEnabled()) startMetering()
     }
 
     override fun onDestroy() {

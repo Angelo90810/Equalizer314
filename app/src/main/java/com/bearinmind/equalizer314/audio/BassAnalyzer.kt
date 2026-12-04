@@ -41,6 +41,21 @@ object BassAnalyzer {
 
     /** Every capture's strongest note (Hz, fitted amplitude); (0, 0) when silent. Called on the capture thread. */
     @Volatile var onNote: ((Float, Float) -> Unit)? = null
+
+    // Single Visualizer on session 0: a second one breaks this device's effect chain (the EQ's spectrum and the
+    // DynamicsProcessing effects die), so every meter subscribes here instead of opening its own.
+    private val waveListeners = java.util.concurrent.CopyOnWriteArrayList<Pair<String, (ByteArray, Int) -> Unit>>()
+    @Volatile private var lastWaveform: ByteArray? = null
+
+    /** Adds a per-frame waveform consumer; [listener] gets the raw 8-bit waveform and the capture rate (Hz·1000). */
+    fun addWaveListener(tag: String, listener: (ByteArray, Int) -> Unit) = main.post {
+        waveListeners.removeIf { it.first == tag }
+        waveListeners.add(tag to listener)
+    }
+
+    fun removeWaveListener(tag: String) = main.post {
+        waveListeners.removeIf { it.first == tag }
+    }
     /** Frequency to ignore when tracking (the generated sub, which the Visualizer also hears). */
     @Volatile var excludeHz = 0f
 
@@ -110,6 +125,7 @@ object BassAnalyzer {
     }
 
     private fun close() {
+        lastWaveform = null
         try { visualizer?.enabled = false; visualizer?.release() } catch (_: Throwable) {}
         visualizer = null
         running = false
@@ -119,8 +135,7 @@ object BassAnalyzer {
         spectrumDb = FloatArray(FREQS.size) { -90f }
     }
 
-    private fun analyze(waveform: ByteArray, fs: Int) {
-        android.util.Log.d(TAG, "frame fs=$fs")
+    private fun analyze(waveform: ByteArray, fs: Int, samplingRate: Int = fs * 1000) {
         val n = waveform.size
         if (n < 64 || fs <= 0) return
         lastCaptureMs = android.os.SystemClock.uptimeMillis()
@@ -129,6 +144,7 @@ object BassAnalyzer {
             samples = FloatArray(n)
             window = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
         }
+        if (lastWaveform?.size != n) lastWaveform = waveform.copyOf()
         var peak = 0f
         for (i in 0 until n) {
             val v = ((waveform[i].toInt() and 0xFF) - 128) / 128f
@@ -171,5 +187,6 @@ object BassAnalyzer {
         detectedHz = trackedHz
         detectedAmp = if (amp >= MIN_NOTE_AMP) amp else 0f
         onNote?.invoke(detectedHz, detectedAmp)
+        lastWaveform?.let { w -> for ((_, l) in waveListeners) l(w, samplingRate) }
     }
 }

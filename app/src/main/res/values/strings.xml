@@ -481,12 +481,14 @@
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">SUB-BASS GENERATOR</string>
     <string name="epic_auto">AUTO</string>
+    <string name="epic_octave_down">OCTAVE −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
     <string name="epic_level">LEVEL</string>
     <string name="epic_hz">%1$d Hz</string>
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
+    <string name="epic_following_on_note">Generating on the note at %1$d Hz</string>
     <string name="epic_following">Note %1$d Hz → generating %2$d Hz</string>
     <string name="epic_desc">Generates sub-bass an octave below the bass note and plays it on top of the music; the EQ chain itself is not boosted. SWEEP and WIDE pick which notes get a sub (centre and width of the band), LEVEL sets how loud it is, and AUTO follows any bass note from 40 to 120 Hz. The note is read from the same audio meter the spectrum uses, so it works with Spotify too, without screen recording. The spectrum marker shows the frequency being generated.</string>
     <string name="epic_status_no_meter">The generator needs the audio recording permission (same as the spectrum and the Limiter meter)</string>

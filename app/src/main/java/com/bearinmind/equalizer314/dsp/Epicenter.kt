@@ -20,6 +20,9 @@ object Epicenter {
         val sweepHz: Float = 55f,
         val widePct: Float = 35f,
         val levelPct: Float = 60f,
+        /** Generate an octave below the note (for subwoofers) or on the note itself (phone mode: small earbuds can't
+         *  reproduce 26-48 Hz). */
+        val octaveDown: Boolean = false,
     )
 
     const val SWEEP_MIN = 40f
@@ -47,5 +50,6 @@ object Epicenter {
 
     fun gain(s: Settings): Float = MAX_GAIN * s.levelPct.coerceIn(0f, 100f) / 100f
 
-    fun subHz(noteHz: Float): Float = noteHz / 2f
+    fun subHz(noteHz: Float, octaveDown: Boolean = settings.octaveDown): Float =
+        if (octaveDown) noteHz / 2f else noteHz
 }

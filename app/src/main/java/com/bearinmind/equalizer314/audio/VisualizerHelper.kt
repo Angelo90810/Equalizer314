@@ -7,6 +7,12 @@ import android.os.Build
 import android.util.Log
 import com.bearinmind.equalizer314.ui.EqGraphView
 
+/**
+ * Feeds the EQ graph's spectrum. Since the Epicenter's generator, this does NOT open its own Visualizer: a second
+ * one on session 0 breaks this device's effect chain (the EQ's spectrum and the DynamicsProcessing effects die), so
+ * it subscribes to [BassAnalyzer], the single session-0 Visualizer. Compat Mode keeps its per-app-session
+ * Visualizer (the session-0 mix isn't what compat mode processes).
+ */
 class VisualizerHelper {
 
     companion object {
@@ -44,6 +50,8 @@ class VisualizerHelper {
     var normToAbsoluteOffset = 0f
         private set
 
+    private var waveTag: String? = null
+
     fun start(graphView: EqGraphView) {
         stop()
         graphViewRef = graphView
@@ -72,69 +80,101 @@ class VisualizerHelper {
             audioManager?.registerAudioPlaybackCallback(playbackCallback!!, null)
         }
 
-        try {
-            captureSessionId = requestedSession(context)
-            visualizer = Visualizer(captureSessionId).apply {
-                captureSize = Visualizer.getCaptureSizeRange()[1]
-                scalingMode = Visualizer.SCALING_MODE_NORMALIZED
-                measurementMode = Visualizer.MEASUREMENT_MODE_PEAK_RMS
-
-                setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(
-                        v: Visualizer?, waveform: ByteArray?, samplingRate: Int
-                    ) {
-                        if (waveform == null || waveform.size < 64 || v == null) return
-
-                        if (isMusicPlaying) {
-                            renderer.setSampleRate(SpectrumAnalyzerRenderer.captureRateHz(samplingRate, fallbackRateHz))
-                            renderer.updateWaveformData(waveform)
-
-                            // Compute calibration offset: absolute dBFS vs normalized spectrum
-                            val measurement = Visualizer.MeasurementPeakRms()
-                            try {
-                                v.getMeasurementPeakRms(measurement)
-                            } catch (_: Exception) { return }
-                            val absoluteRmsDb = measurement.mRms / 100f  // mB to dB
-
-                            // Compute broadband RMS from the normalized spectrum
-                            val specLinear = renderer.getSmoothedLinear()
-                            if (specLinear != null && specLinear.isNotEmpty()) {
-                                var sumPower = 0.0
-                                var count = 0
-                                for (i in 1 until specLinear.size) {
-                                    if (specLinear[i] > 1e-10f) {
-                                        sumPower += (specLinear[i] * specLinear[i]).toDouble()
-                                        count++
-                                    }
-                                }
-                                if (count > 0 && sumPower > 0) {
-                                    val normalizedRmsDb = (10.0 * Math.log10(sumPower / count)).toFloat()
-                                    normToAbsoluteOffset = absoluteRmsDb - normalizedRmsDb
-                                }
-                            }
-                        } else {
-                            renderer.feedSilence()
-                            renderer.fadeOut(0.04f)
-                        }
-                        graphView.postInvalidate()
-                    }
-
-                    override fun onFftDataCapture(
-                        v: Visualizer?, fft: ByteArray?, samplingRate: Int
-                    ) { }
-                },
-                    Visualizer.getMaxCaptureRate(),
-                    true, false
-                )
-
-                enabled = true
+        captureSessionId = requestedSession(context)
+        if (captureSessionId == 0) {
+            // Shared session-0 waveform from BassAnalyzer. The shared Visualizer runs in AS_PLAYED scaling, so the
+            // waveform's own RMS is the absolute level: anchor the calibration offset with it (the old code used
+            // the Visualizer's PeakRms measurement, which tracked the same scaling).
+            waveTag = "eq-graph-${graphView.hashCode()}"
+            val tag = waveTag!!
+            BassAnalyzer.addWaveListener(tag) { waveform, samplingRate ->
+                onWave(waveform, samplingRate)
             }
+            BassAnalyzer.start(tag)
             isRunning = true
-            Log.d(TAG, "Visualizer started (waveform mode), capture size: ${visualizer?.captureSize}")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start Visualizer", e)
-            visualizer = null
-            isRunning = false
+        } else {
+            try {
+                visualizer = Visualizer(captureSessionId).apply {
+                    captureSize = Visualizer.getCaptureSizeRange()[1]
+                    scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+                    measurementMode = Visualizer.MEASUREMENT_MODE_PEAK_RMS
+
+                    setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                        override fun onWaveFormDataCapture(
+                            v: Visualizer?, waveform: ByteArray?, samplingRate: Int
+                        ) {
+                            if (waveform == null || waveform.size < 64 || v == null) return
+                            if (isMusicPlaying) {
+                                renderer.setSampleRate(SpectrumAnalyzerRenderer.captureRateHz(samplingRate, fallbackRateHz))
+                                renderer.updateWaveformData(waveform)
+                                val measurement = Visualizer.MeasurementPeakRms()
+                                try {
+                                    v.getMeasurementPeakRms(measurement)
+                                } catch (_: Exception) { return }
+                                updateCalibration(waveform, measurement.mRms / 100f)
+                            } else {
+                                renderer.feedSilence()
+                                renderer.fadeOut(0.04f)
+                            }
+                            graphView.postInvalidate()
+                        }
+
+                        override fun onFftDataCapture(
+                            v: Visualizer?, fft: ByteArray?, samplingRate: Int
+                        ) { }
+                    },
+                        Visualizer.getMaxCaptureRate(),
+                        true, false
+                    )
+
+                    enabled = true
+                }
+                isRunning = true
+                Log.d(TAG, "Visualizer started (compat per-app session), capture size: ${visualizer?.captureSize}")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start Visualizer", e)
+                visualizer = null
+                isRunning = false
+            }
+        }
+    }
+
+    private fun onWave(waveform: ByteArray, samplingRate: Int) {
+        if (waveform.size < 64) return
+        val graphView = graphViewRef
+        if (isMusicPlaying) {
+            renderer.setSampleRate(SpectrumAnalyzerRenderer.captureRateHz(samplingRate, fallbackRateHz))
+            renderer.updateWaveformData(waveform)
+            var sum = 0.0
+            for (b in waveform) {
+                val v = ((b.toInt() and 0xFF) - 128) / 128f
+                sum += (v * v).toDouble()
+            }
+            val absoluteRmsDb = if (waveform.isNotEmpty()) (10.0 * Math.log10(sum / waveform.size)).toFloat() else -90f
+            updateCalibration(waveform, absoluteRmsDb)
+        } else {
+            renderer.feedSilence()
+            renderer.fadeOut(0.04f)
+        }
+        graphView?.postInvalidate()
+    }
+
+    /** Absolute RMS (dBFS) minus the renderer's normalized RMS, when the smoothed spectrum is out. */
+    private fun updateCalibration(waveform: ByteArray, absoluteRmsDb: Float) {
+        val specLinear = renderer.getSmoothedLinear()
+        if (specLinear != null && specLinear.isNotEmpty()) {
+            var sumPower = 0.0
+            var count = 0
+            for (i in 1 until specLinear.size) {
+                if (specLinear[i] > 1e-10f) {
+                    sumPower += (specLinear[i] * specLinear[i]).toDouble()
+                    count++
+                }
+            }
+            if (count > 0 && sumPower > 0) {
+                val normalizedRmsDb = (10.0 * Math.log10(sumPower / count)).toFloat()
+                normToAbsoluteOffset = absoluteRmsDb - normalizedRmsDb
+            }
         }
     }
 
@@ -146,6 +186,9 @@ class VisualizerHelper {
         playbackCallback = null
         audioManager = null
         graphViewRef = null
+
+        waveTag?.let { BassAnalyzer.removeWaveListener(it) }
+        waveTag = null
 
         try {
             visualizer?.enabled = false

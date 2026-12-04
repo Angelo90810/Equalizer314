@@ -30,7 +30,8 @@ class EpicenterTest {
 
     @Test
     fun subIsAnOctaveDownAndLevelScales() {
-        assertEquals(41f, Epicenter.subHz(82f), 0f)
+        assertEquals(82f, Epicenter.subHz(82f), 0f)
+        assertEquals(41f, Epicenter.subHz(82f, true), 0f)
         assertEquals(0f, Epicenter.gain(s.copy(levelPct = 0f)), 0f)
         assertEquals(Epicenter.MAX_GAIN, Epicenter.gain(s.copy(levelPct = 100f)), 0f)
     }

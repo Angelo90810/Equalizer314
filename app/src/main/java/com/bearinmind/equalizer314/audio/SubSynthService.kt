@@ -82,16 +82,18 @@ class SubSynthService : Service() {
             val s = Epicenter.settings
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) {
-                val sub = Epicenter.subHz(hz)
+                val sub = Epicenter.subHz(hz, s.octaveDown)
                 synth.setTarget(sub, amp * Epicenter.gain(s))
-                BassAnalyzer.excludeHz = sub
+                // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
+                // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
+                BassAnalyzer.excludeHz = if (s.octaveDown) sub else 0f
                 Epicenter.liveNoteHz = hz
             } else if (!accepted && synth.level < 1e-5) {
                 BassAnalyzer.excludeHz = 0f
             }
             // One line per note change, at I level (MIUI's logger drops debug lines).
             val tag = "%.0f".format(hz)
-            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted") }
+            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted sub=${"%.0f".format(if (accepted) Epicenter.subHz(hz, s.octaveDown) else 0f)}")}
         }
         BassAnalyzer.start(OWNER)
         thread = Thread({ runEngine(synth, fs) }, "EpicenterGenerator").also { it.start() }
