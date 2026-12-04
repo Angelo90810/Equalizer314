@@ -11,12 +11,12 @@ class EpicenterTest {
 
     @Test
     fun sweepBandFollowsWide() {
-        // WIDE 0 % = ±1/6 octave around 60 Hz (≈ 53.5-67.3 Hz).
+        // WIDE 0 % = ±1/4 octave around 60 Hz (≈ 50.5-71.3 Hz).
         assertTrue(Epicenter.accepts(s, 60f))
         assertTrue(Epicenter.accepts(s, 66f))
         assertFalse(Epicenter.accepts(s, 75f))
-        // WIDE 100 % = ±1 octave (30-120 Hz, clipped to the 40-120 range).
-        assertTrue(Epicenter.accepts(s.copy(widePct = 100f), 115f))
+        // WIDE 100 % = ±1.25 octave (≈ 25-142 Hz, clipped to 40-120).
+        assertTrue(Epicenter.accepts(s.copy(widePct = 100f), 119f))
         assertFalse(Epicenter.accepts(s.copy(widePct = 100f), 125f))
     }
 

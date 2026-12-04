@@ -486,10 +486,11 @@
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
     <string name="epic_following">Nota %1$d Hz → gerando %2$d Hz</string>
-    <string name="epic_waiting">Aguardando uma nota grave na faixa do SWEEP</string>
     <string name="epic_desc">Gera subgrave uma oitava abaixo da nota grave e toca por cima da música; nada é reforçado na cadeia do EQ. O SWEEP e o WIDE escolhem quais notas ganham subgrave (centro e largura da faixa), o LEVEL define o volume dele e o AUTO segue qualquer nota grave de 40 a 120 Hz. A nota é lida pelo mesmo medidor de áudio do espectro, então funciona com o Spotify também, sem gravar a tela. O marcador do espectro mostra a frequência sendo gerada.</string>
     <string name="epic_status_no_meter">O gerador precisa da permissão de gravar áudio (a mesma do espectro e do medidor do Limiter)</string>
     <string name="epic_note">O subgrave chega uns 80–120 ms depois da nota e acompanha a altura e o volume dela, não o formato exato da onda. O espectro e o medidor do limiter são estimativas, como na aba do Limiter.</string>
     <string name="epic_generator_channel">Subgrave do Epicenter</string>
     <string name="epic_generator_notif">Epicenter gerando subgrave</string>
+    <string name="epic_note_outside">Nota %1$d Hz detectada, mas fora da faixa do SWEEP (SWEEP em %2$d Hz): ajuste o SWEEP para %1$d Hz, ou use o AUTO</string>
+    <string name="epic_no_note">Aguardando uma nota grave (toque música com grave)</string>
 </resources>

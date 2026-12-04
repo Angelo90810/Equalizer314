@@ -82,7 +82,7 @@ class EpicenterActivity : AppCompatActivity() {
             spectrum.markerHz = when {
                 !s.enabled -> 0f
                 note > 0f -> Epicenter.subHz(note)
-                else -> Epicenter.subHz(s.sweepHz)
+                else -> s.sweepHz
             }
             if (s.auto && note > 0f) {
                 syncing = true
@@ -93,7 +93,9 @@ class EpicenterActivity : AppCompatActivity() {
             genStatus.text = when {
                 !s.enabled || !SubSynthService.running -> ""
                 note > 0f -> getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.subHz(note)))
-                else -> getString(R.string.epic_waiting)
+                BassAnalyzer.detectedHz > 0f -> getString(R.string.epic_note_outside,
+                    Math.round(BassAnalyzer.detectedHz), Math.round(s.sweepHz))
+                else -> getString(R.string.epic_no_note)
             }
             genStatus.visibility = if (genStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             handler.postDelayed(this, 33)

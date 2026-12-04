@@ -33,8 +33,9 @@ object Epicenter {
     /** Note (Hz) the generator is following right now, 0 when idle. */
     @Volatile var liveNoteHz = 0f
 
-    /** Half-width of the SWEEP band in octaves: 1/6 at WIDE 0 %, 1 at 100 %. */
-    fun halfWidthOct(s: Settings): Float = 1f / 6f + (s.widePct.coerceIn(0f, 100f) / 100f) * (1f - 1f / 6f)
+    /** Half-width of the SWEEP band in octaves: 1/4 at WIDE 0 %, 1.25 at 100 % (a sixth of an octave missed most
+     *  real bass notes: the fit wanders ±10 Hz below 60 Hz, and the band needs room for it). */
+    fun halfWidthOct(s: Settings): Float = 0.25f + (s.widePct.coerceIn(0f, 100f) / 100f) * (1.25f - 0.25f)
 
     /** Whether a detected note is one to restore. */
     fun accepts(s: Settings, noteHz: Float): Boolean {

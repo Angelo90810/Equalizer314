@@ -488,10 +488,11 @@
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
     <string name="epic_following">Note %1$d Hz → generating %2$d Hz</string>
-    <string name="epic_waiting">Waiting for a bass note in the SWEEP band</string>
     <string name="epic_desc">Generates sub-bass an octave below the bass note and plays it on top of the music; the EQ chain itself is not boosted. SWEEP and WIDE pick which notes get a sub (centre and width of the band), LEVEL sets how loud it is, and AUTO follows any bass note from 40 to 120 Hz. The note is read from the same audio meter the spectrum uses, so it works with Spotify too, without screen recording. The spectrum marker shows the frequency being generated.</string>
     <string name="epic_status_no_meter">The generator needs the audio recording permission (same as the spectrum and the Limiter meter)</string>
     <string name="epic_note">The sub arrives about 80–120 ms after the note and follows its pitch and level, not its exact waveform. The spectrum and limiter meter are estimates, as on the Limiter tab.</string>
     <string name="epic_generator_channel">Epicenter sub-bass</string>
     <string name="epic_generator_notif">Epicenter generating sub-bass</string>
+    <string name="epic_note_outside">Note %1$d Hz detected, but outside the SWEEP band (SWEEP at %2$d Hz): set SWEEP to %1$d Hz, or use AUTO</string>
+    <string name="epic_no_note">Waiting for a bass note (play something with bass)</string>
 </resources>

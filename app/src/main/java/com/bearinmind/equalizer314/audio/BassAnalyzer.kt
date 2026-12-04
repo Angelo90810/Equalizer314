@@ -29,6 +29,11 @@ object BassAnalyzer {
     /** Median of the recent note estimates (Hz); 0 while silent or before enough estimates. */
     @Volatile var trackedHz = 0f
         private set
+    /** Median-tracked note (Hz) and level (linear), whatever the Epicenter's band does with them, for the UI. */
+    @Volatile var detectedHz = 0f
+        private set
+    @Volatile var detectedAmp = 0f
+        private set
     @Volatile var running = false
         private set
     @Volatile var sampleRateHz = 48000
@@ -152,7 +157,6 @@ object BassAnalyzer {
 
         // Note tracking: median of the last estimates, so the 21 ms windows' scatter doesn't move SWEEP.
         val (hz, amp) = pitch.estimate(samples, fs, excludeHz)
-        onNote?.invoke(if (amp >= MIN_NOTE_AMP) hz else 0f, if (amp >= MIN_NOTE_AMP) amp else 0f)
         if (amp >= MIN_NOTE_AMP && hz > 0f) {
             history[historyIdx] = hz
             historyIdx = (historyIdx + 1) % history.size
@@ -162,6 +166,10 @@ object BassAnalyzer {
                 recent.sort()
                 trackedHz = recent[historyCount / 2]
             }
-        }
+        } else if (amp < MIN_NOTE_AMP) { trackedHz = 0f }
+        // Consumers get the median (stable), not the per-frame fit, and the level per frame (it follows the beat).
+        detectedHz = trackedHz
+        detectedAmp = if (amp >= MIN_NOTE_AMP) amp else 0f
+        onNote?.invoke(detectedHz, detectedAmp)
     }
 }

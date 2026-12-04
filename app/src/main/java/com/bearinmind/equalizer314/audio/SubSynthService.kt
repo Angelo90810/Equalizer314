@@ -77,15 +77,21 @@ class SubSynthService : Service() {
         val fs = (getSystemService(AudioManager::class.java)
             .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000).coerceIn(44100, 48000)
         val synth = SubSynth(fs)
+        var lastLogged = ""
         BassAnalyzer.onNote = { hz, amp ->
-            Log.d(TAG, "note=%.1fHz amp=%.4f accepted=%s liveNote=%s sub=%.1f".format(hz, amp, hz>0f && Epicenter.accepts(Epicenter.settings, hz), Epicenter.liveNoteHz, if (hz>0f) Epicenter.subHz(hz) else 0f))
             val s = Epicenter.settings
-            if (hz > 0f && Epicenter.accepts(s, hz)) {
+            val accepted = hz > 0f && Epicenter.accepts(s, hz)
+            if (accepted) {
                 val sub = Epicenter.subHz(hz)
                 synth.setTarget(sub, amp * Epicenter.gain(s))
                 BassAnalyzer.excludeHz = sub
                 Epicenter.liveNoteHz = hz
+            } else if (!accepted && synth.level < 1e-5) {
+                BassAnalyzer.excludeHz = 0f
             }
+            // One line per note change, at I level (MIUI's logger drops debug lines).
+            val tag = "%.0f".format(hz)
+            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted") }
         }
         BassAnalyzer.start(OWNER)
         thread = Thread({ runEngine(synth, fs) }, "EpicenterGenerator").also { it.start() }
