@@ -34,6 +34,9 @@ class EpicenterTest {
     fun subIsAnOctaveDownAndLevelScales() {
         assertEquals(82f, Epicenter.subHz(82f), 0f)
         assertEquals(41f, Epicenter.subHz(82f, true), 0f)
+        // Deepest audible floor: a 40 Hz note generates 24 Hz, not 20 (below that nothing is audible on
+        // small drivers, and the reference's own sub never went deeper than 25 Hz).
+        assertEquals(24f, Epicenter.subHz(40f, true), 0f)
         assertEquals(0f, Epicenter.gain(s.copy(levelPct = 0f)), 0f)
         assertEquals(8f, Epicenter.gain(s.copy(levelPct = 100f)), 0f)
     }
