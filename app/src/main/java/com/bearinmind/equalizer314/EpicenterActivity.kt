@@ -31,6 +31,7 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var eqPrefs: EqPreferencesManager
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
+    private lateinit var octaveButton: MaterialButton
     private lateinit var statusText: TextView
     private lateinit var spectrum: BassSpectrumView
     private lateinit var grBar: LimiterGrBarView
@@ -66,7 +67,8 @@ class EpicenterActivity : AppCompatActivity() {
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
             val sweep = Epicenter.effectiveSweep(s)
-            spectrum.markerHz = if (s.enabled) sweep else 0f
+            // The marker shows the frequency being boosted (an octave below the note, or the note).
+            spectrum.markerHz = if (s.enabled) Epicenter.targetHz(s, sweep) else 0f
             if (s.auto) {
                 // AUTO moves the SWEEP slider to the tracked note.
                 syncing = true
@@ -90,6 +92,7 @@ class EpicenterActivity : AppCompatActivity() {
 
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
+        octaveButton = findViewById(R.id.epicOctaveButton)
         statusText = findViewById(R.id.epicStatus)
         spectrum = findViewById(R.id.epicSpectrum)
         grBar = findViewById(R.id.epicGrBar)
@@ -126,6 +129,9 @@ class EpicenterActivity : AppCompatActivity() {
             if (on && !hasRecordPermission()) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_RECORD)
             if (!on) Epicenter.autoSweepHz = 0f
             save(Epicenter.settings.copy(auto = on))
+        }
+        octaveButton.addOnCheckedChangeListener { _, on ->
+            if (!syncing) save(Epicenter.settings.copy(octaveDown = on))
         }
         sweepSlider.addOnChangeListener { _, v, fromUser ->
             sweepValue.text = getString(R.string.epic_hz, v.toInt())
@@ -186,6 +192,7 @@ class EpicenterActivity : AppCompatActivity() {
         syncing = true
         masterSwitch.isChecked = s.enabled
         autoButton.isChecked = s.auto
+        octaveButton.isChecked = s.octaveDown
         sweepSlider.value = Math.round(s.sweepHz.coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)).toFloat()
         wideSlider.value = Math.round(s.widePct.coerceIn(0f, 100f)).toFloat()
         levelSlider.value = Math.round(s.levelPct.coerceIn(0f, 100f)).toFloat()

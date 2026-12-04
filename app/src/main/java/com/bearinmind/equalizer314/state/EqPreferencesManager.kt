@@ -293,6 +293,7 @@ class EqPreferencesManager(context: Context) {
             sweepHz = prefs.getFloat("epicSweepHz", d.sweepHz),
             widePct = prefs.getFloat("epicWidePct", d.widePct),
             levelPct = prefs.getFloat("epicLevelPct", d.levelPct),
+            octaveDown = prefs.getBoolean("epicOctaveDown", d.octaveDown),
         )
     }
     fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
@@ -302,6 +303,7 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicSweepHz", s.sweepHz)
             .putFloat("epicWidePct", s.widePct)
             .putFloat("epicLevelPct", s.levelPct)
+            .putBoolean("epicOctaveDown", s.octaveDown)
             .apply()
     }
 

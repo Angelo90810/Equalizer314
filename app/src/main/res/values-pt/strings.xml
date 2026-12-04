@@ -479,13 +479,14 @@
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">RESTAURADOR DE GRAVE</string>
     <string name="epic_auto">AUTO</string>
+    <string name="epic_octave_down">OITAVA −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
     <string name="epic_level">LEVEL</string>
     <string name="epic_hz">%1$d Hz</string>
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
-    <string name="epic_desc">O SWEEP escolhe a nota grave e o reforço cai uma oitava abaixo dela; o WIDE define a largura desse reforço e o LEVEL a força. Tudo abaixo de 125 Hz sobe com corte firme e acompanha a batida. O AUTO faz o SWEEP seguir a nota grave mais forte. Roda no mesmo motor do EQ, compressor e limiter, então reforça o grave que está na música: não cria grave que não existe.</string>
+    <string name="epic_desc">O SWEEP escolhe a nota grave; o reforço cai uma oitava abaixo dela (OITAVA −1 ligado) ou na própria nota (desligado), e o espectro marca a frequência reforçada; o WIDE define a largura desse reforço e o LEVEL a força. Tudo abaixo de 125 Hz sobe com corte firme e acompanha a batida. O AUTO faz o SWEEP seguir a nota grave mais forte. Roda no mesmo motor do EQ, compressor e limiter, então reforça o grave que está na música: não cria grave que não existe.</string>
     <string name="epic_status_power_off">O motor do EQ está desligado: ligue o botão de power para o Epicenter funcionar</string>
     <string name="epic_status_compressor">O compressor está ligado: ele usa a banda de grave, então o acompanhamento da batida fica pausado (o reforço continua)</string>
     <string name="epic_status_no_meter">O espectro e o AUTO precisam da permissão de gravar áudio (a mesma do medidor do Limiter)</string>

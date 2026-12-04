@@ -10,7 +10,7 @@ import kotlin.math.pow
  * DSP Sub-Harmonic Synthesizer app the user picked as reference (its output, measured from a recording: the energy
  * lands an octave below SWEEP, everything under ~125 Hz sits well above the rest with a firm edge, and the bass
  * pumps with the beat):
- *  - Pre-EQ: a bell an octave below SWEEP (WIDE sets its width), a steep shelf lifting everything under
+ *  - Pre-EQ: a bell an octave below SWEEP or on it ([Settings.octaveDown]; WIDE sets its width), a steep shelf lifting everything under
  *    [SHELF_EDGE_HZ], and a fixed subsonic high-pass protecting the speaker; LEVEL scales both boosts;
  *  - MBC bass band (under [SHELF_EDGE_HZ], while the compressor is off): an expander drops the bass between hits
  *    and a compressor holds the peaks, so the low end follows the beat;
@@ -30,6 +30,8 @@ object Epicenter {
         val widePct: Float = 35f,
         /** Amount, 0..100 %. */
         val levelPct: Float = 60f,
+        /** Boost an octave below the note (reference app) or on the note itself (where the track has energy). */
+        val octaveDown: Boolean = true,
     )
 
     const val SWEEP_MIN = 40f
@@ -63,6 +65,12 @@ object Epicenter {
     fun effectiveSweep(s: Settings): Float =
         (if (s.auto && autoSweepHz > 0f) autoSweepHz else s.sweepHz).coerceIn(SWEEP_MIN, SWEEP_MAX)
 
+    /** Frequency the bell boosts: an octave below SWEEP, or SWEEP itself. */
+    fun targetHz(s: Settings, sweepHz: Float = effectiveSweep(s)): Float {
+        val sweep = sweepHz.coerceIn(SWEEP_MIN, SWEEP_MAX)
+        return if (s.octaveDown) sweep / 2f else sweep
+    }
+
     fun bellQ(s: Settings): Double {
         val t = (s.widePct.coerceIn(0f, 100f) / 100f).toDouble()
         return exp(ln(Q_NARROW) + t * (ln(Q_WIDE) - ln(Q_NARROW)))
@@ -70,11 +78,11 @@ object Epicenter {
 
     private const val FS = 48000
 
-    /** Pre-EQ gain (dB) at [freqHz] for SWEEP = [sweepHz]: octave-below bell + bass shelf + subsonic. 0 when off. */
+    /** Pre-EQ gain (dB) at [freqHz] for SWEEP = [sweepHz]: bell at [targetHz] + bass shelf + subsonic. 0 when off. */
     fun eqGainDb(s: Settings, freqHz: Float, sweepHz: Float = effectiveSweep(s)): Float {
         if (!s.enabled || freqHz <= 0f) return 0f
         val level = s.levelPct.coerceIn(0f, 100f) / 100f
-        val target = sweepHz.coerceIn(SWEEP_MIN, SWEEP_MAX) / 2f
+        val target = targetHz(s, sweepHz)
         val bell = BiquadFilter(target, BELL_MAX_DB * level, BiquadFilter.FilterType.BELL, FS, bellQ(s))
         val bellDb = 20f * log10(bell.getFrequencyResponse(freqHz).coerceAtLeast(1e-6f))
         // Steep sigmoid in dB: flat under the edge, half at the edge, ~2 dB at 150 Hz.

@@ -481,13 +481,14 @@
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">BASS RESTORER</string>
     <string name="epic_auto">AUTO</string>
+    <string name="epic_octave_down">OCTAVE −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
     <string name="epic_level">LEVEL</string>
     <string name="epic_hz">%1$d Hz</string>
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
-    <string name="epic_desc">SWEEP picks the bass note and the boost lands an octave below it; WIDE sets how wide that boost is and LEVEL how strong. Everything under 125 Hz is lifted with a firm edge and follows the beat. AUTO makes SWEEP follow the strongest bass note. Runs on the same engine as the EQ, compressor and limiter, so it lifts the bass that\'s in the track: it can\'t create bass that isn\'t there.</string>
+    <string name="epic_desc">SWEEP picks the bass note; the boost lands an octave below it (OCTAVE −1 on) or on the note itself (off), and the spectrum marks the boosted frequency; WIDE sets how wide that boost is and LEVEL how strong. Everything under 125 Hz is lifted with a firm edge and follows the beat. AUTO makes SWEEP follow the strongest bass note. Runs on the same engine as the EQ, compressor and limiter, so it lifts the bass that\'s in the track: it can\'t create bass that isn\'t there.</string>
     <string name="epic_status_power_off">The EQ engine is off: turn on the power button for the Epicenter to work</string>
     <string name="epic_status_compressor">The compressor is on: it owns the bass band, so the beat-following dynamics pause (the boost keeps working)</string>
     <string name="epic_status_no_meter">The spectrum and AUTO need the audio recording permission (same as the Limiter meter)</string>

@@ -51,6 +51,15 @@ class EpicenterTest {
     }
 
     @Test
+    fun octaveButtonMovesTheBoostToTheNote() {
+        val down = on.copy(sweepHz = 80f, levelPct = 100f, widePct = 0f)
+        val onNote = down.copy(octaveDown = false)
+        assertEquals(40f, Epicenter.targetHz(down), 0f)
+        assertEquals(80f, Epicenter.targetHz(onNote), 0f)
+        assertTrue(Epicenter.eqGainDb(onNote, 80f) > Epicenter.eqGainDb(onNote, 40f) + 3f)
+    }
+
+    @Test
     fun autoUsesTheTrackedNote() {
         val s = on.copy(auto = true, sweepHz = 55f)
         assertEquals(55f, Epicenter.effectiveSweep(s), 0f)
