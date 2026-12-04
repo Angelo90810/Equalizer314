@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug build is a separate app (applicationIdSuffix), so it gets its own name next to the installed Equalizer314. -->
+<resources>
+    <string name="app_name" translatable="false">EQ314 Epicenter</string>
+    <string name="qs_tile_label" translatable="false">EQ314 Epic</string>
+</resources>
