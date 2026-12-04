@@ -76,7 +76,6 @@ class EpicenterActivity : AppCompatActivity() {
                 BassAnalyzer.FREQS, BassAnalyzer.spectrumDb,
                 SubSynthService.subHzNow, SubSynthService.subFundAmp, SubSynthService.subH2Amp, SubSynthService.subH3Amp,
             )
-            findViewById<com.bearinmind.equalizer314.ui.EpicenterWaveView>(R.id.epicWave)?.invalidate()
             // Same estimate as the Limiter tab: peak over the limiter threshold.
             val gr = if (eqPrefs.getLimiterEnabled()) (BassAnalyzer.peakDb - eqPrefs.getLimiterThreshold()).coerceAtLeast(0f) else 0f
             grBar.grDb = gr
