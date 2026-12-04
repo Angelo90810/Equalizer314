@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.bearinmind.equalizer314.EpicenterActivity
 import com.bearinmind.equalizer314.R
 import com.bearinmind.equalizer314.dsp.Epicenter
+import kotlin.math.max
 import kotlin.math.pow
 import com.bearinmind.equalizer314.dsp.SubSynth
 
@@ -29,6 +30,15 @@ import com.bearinmind.equalizer314.dsp.SubSynth
  * screen capture) and plays the generated sub-octave ([SubSynth]) on its own media stream, on top of the music.
  */
 class SubSynthService : Service() {
+
+
+    // Held note + slow level envelope, shared with the engine thread (the pause path clears them).
+    @Volatile private var lastNoteHz = 0f
+    @Volatile private var lastPhase = 0f
+    @Volatile private var envAmp = 0f
+    private var lastCallbackMs = 0L
+    private val envFallMs = 1500.0
+
 
     companion object {
         private const val TAG = "SubSynth"
@@ -130,23 +140,39 @@ class SubSynthService : Service() {
                 .coerceIn(0.25f, 4f)
             return noteAmp / factor * preamp
         }
+        /**
+         * Sustain: the sub never waits for a fresh fit. The note is HELD across weak fits (between kicks) and the
+         * level follows a slow envelope (instant rise, ~1.5 s fall), so it doesn't pump with every beat — the
+         * "waiting for a note" status and the cut-outs both came from the 150 ms hold expiring on weak frames.
+         * Manual mode generates at SWEEP unconditionally (only true silence lets it idle).
+         */
         BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
             val s = Epicenter.settings
+            val now = android.os.SystemClock.uptimeMillis()
+            val dtMs = (now - lastCallbackMs).coerceIn(0L, 200L)
+            lastCallbackMs = now
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
-            if (accepted) {
-                val sub = Epicenter.generationHz(s, hz)
-                synth.setTarget(sub, effAmp(amp) * Epicenter.gain(s), phase)
+            if (accepted) { lastNoteHz = hz; lastPhase = phase }
+            // Slow envelope: instant rise on a kick, slow fall between them.
+            envAmp = if (amp > envAmp) amp else envAmp * kotlin.math.exp(-dtMs / envFallMs).toFloat()
+            if (lastNoteHz > 0f || !s.auto) {
+                val note = if (s.auto) lastNoteHz else 0f
+                val sub = if (s.auto) Epicenter.generationHz(s, note)
+                          else Epicenter.subHz(s.sweepHz, s.octaveDown)
+                // Manual mode booms even when the fit finds nothing in the band: fall back to the song's peak.
+                val drive = if (s.auto) envAmp else max(envAmp, 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat() * 0.4f)
+                synth.setTarget(sub, effAmp(drive) * Epicenter.gain(s), if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
-                BassAnalyzer.excludeHz = if (s.octaveDown && s.auto) sub else 0f
-                Epicenter.liveNoteHz = hz
+                BassAnalyzer.excludeHz = if (s.octaveDown && (s.auto || note > 0f)) sub else 0f
+                Epicenter.liveNoteHz = if (s.auto) note else s.sweepHz
                 Epicenter.liveSubHz = sub
             } else {
                 if (synth.level < 1e-5) { BassAnalyzer.excludeHz = 0f; Epicenter.liveSubHz = 0f }
             }
             // One line per note change, at I level (MIUI's logger drops debug lines).
             val tag = "%.0f".format(hz)
-            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted sub=${"%.0f".format(if (accepted) Epicenter.generationHz(s, hz) else 0f)}")}
+            if (tag != lastLogged) { lastLogged = tag; Log.i(TAG, "note=$tag Hz amp=$amp accepted=$accepted sub=${"%.0f".format(if (Epicenter.liveSubHz > 0f) Epicenter.liveSubHz else 0f)}")}
         }
         BassAnalyzer.start(OWNER)
         thread = Thread({ runEngine(synth, fs) }, "EpicenterGenerator").also { it.start() }
@@ -183,7 +209,7 @@ class SubSynthService : Service() {
                 if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
                 if (silentFrames > fs * IDLE_PAUSE_MS / 1000) {
                     // Nothing to play: stop the stream (no idle output keeping the audio HAL awake), poll for a note.
-                    if (!paused) { t.pause(); t.flush(); paused = true; Epicenter.liveNoteHz = 0f; BassAnalyzer.excludeHz = 0f }
+                    if (!paused) { t.pause(); t.flush(); paused = true; Epicenter.liveNoteHz = 0f; BassAnalyzer.excludeHz = 0f; lastNoteHz = 0f; envAmp = 0f }
                     Thread.sleep(20)
                     continue
                 }
