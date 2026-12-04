@@ -48,13 +48,13 @@ class SubSynthTest {
     }
 
     @Test
-    fun realSubwooferModeIsACleanSine() {
+    fun realSubwooferModeKeepsTheFundamentalDominantWithAQuarterOfOctaveUp() {
         val synth = SubSynth(fs)
         synth.pureSine = true
         val out = render(synth, 1.0, 41f, 0.3f, true)
-        assertEquals(0.3, amp(out, fs / 2, fs, 41.0), 0.02)
-        // No 2nd harmonic: the real-sub mode plays the bare fundamental.
-        assertTrue(amp(out, fs / 2, fs, 82.0) < 0.01)
+        // Peak-normalized shape: fundamental = 0.3 x 1.0 / 1.37, 2nd = a quarter of it (SAFE BASS).
+        assertEquals(0.219, amp(out, fs / 2, fs, 41.0), 0.02)
+        assertEquals(0.055, amp(out, fs / 2, fs, 82.0), 0.015)
     }
 
     @Test
