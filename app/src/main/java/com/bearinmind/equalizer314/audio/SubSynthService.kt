@@ -156,9 +156,9 @@ class SubSynthService : Service() {
             lastCallbackMs = now
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) { lastNoteHz = hz; lastPhase = phase }
-            // Slow envelope: 60 ms rise on a kick (a hard re-strike each beat sounds like a plucked string),
-            // slow fall between them.
-            envAmp = if (amp > envAmp) envAmp + (amp - envAmp) * (1 - kotlin.math.exp(-dtMs / 60.0)).toFloat()
+            // Slow envelope: ~250 ms rise (the reference's sub swells smoothly; a fast re-strike each kick makes
+            // the sub breathe), slow ~1.5 s fall between them.
+            envAmp = if (amp > envAmp) envAmp + (amp - envAmp) * (1 - kotlin.math.exp(-dtMs / 250.0)).toFloat()
                      else envAmp * kotlin.math.exp(-dtMs / envFallMs).toFloat()
             // When the fit has NO note at all for ~0.8 s the music is paused (or genuinely silent): kill the
             // envelope HARD. Without this the volume compensation keeps inflating the residual forever and the
