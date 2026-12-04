@@ -497,4 +497,5 @@
     <string name="epic_note_outside">Nota %1$d Hz detectada, mas fora da faixa do SWEEP (SWEEP em %2$d Hz): ajuste o SWEEP para %1$d Hz, ou use o AUTO</string>
     <string name="epic_no_note">Aguardando uma nota grave (toque música com grave)</string>
     <string name="epic_test_on">Diagnóstico: tom constante de 90 Hz, independente de tudo. Se ouvir, o gerador funciona e o problema é nível ou frequência.</string>
+    <string name="epic_meter_legend">Preenchido: o que toca, sub gerado incluído · contorno: a música sem o sub</string>
 </resources>

@@ -39,8 +39,8 @@ object BassAnalyzer {
     @Volatile var sampleRateHz = 48000
         private set
 
-    /** Every capture's strongest note (Hz, fitted amplitude); (0, 0) when silent. Called on the capture thread. */
-    @Volatile var onNote: ((Float, Float) -> Unit)? = null
+    /** Every capture's strongest note (Hz, amplitude, phase); silent when amp is 0. Called on the capture thread. */
+    @Volatile var onNote: ((hz: Float, amp: Float, phase: Float) -> Unit)? = null
 
     // Single Visualizer on session 0: a second one breaks this device's effect chain (the EQ's spectrum and the
     // DynamicsProcessing effects die), so every meter subscribes here instead of opening its own.
@@ -172,7 +172,8 @@ object BassAnalyzer {
         spectrumDb = spec
 
         // Note tracking: median of the last estimates, so the 21 ms windows' scatter doesn't move SWEEP.
-        val (hz, amp) = pitch.estimate(samples, fs, excludeHz)
+        val fit = pitch.estimate(samples, fs, excludeHz)
+        val hz = fit.hz; val amp = fit.amp
         if (amp >= MIN_NOTE_AMP && hz > 0f) {
             history[historyIdx] = hz
             historyIdx = (historyIdx + 1) % history.size
@@ -186,7 +187,7 @@ object BassAnalyzer {
         // Consumers get the median (stable), not the per-frame fit, and the level per frame (it follows the beat).
         detectedHz = trackedHz
         detectedAmp = if (amp >= MIN_NOTE_AMP) amp else 0f
-        onNote?.invoke(detectedHz, detectedAmp)
+        onNote?.invoke(detectedHz, detectedAmp, if (detectedAmp > 0f) fit.phaseRad else 0f)
         lastWaveform?.let { w -> for ((_, l) in waveListeners) l(w, samplingRate) }
     }
 }

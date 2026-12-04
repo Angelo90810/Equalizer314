@@ -72,7 +72,7 @@ class EpicenterActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
-            spectrum.push(BassAnalyzer.FREQS, BassAnalyzer.spectrumDb)
+            spectrum.push(BassAnalyzer.FREQS, BassAnalyzer.spectrumDb, SubSynthService.subHzNow, SubSynthService.subLevelNow)
             // Same estimate as the Limiter tab: peak over the limiter threshold.
             val gr = if (eqPrefs.getLimiterEnabled()) (BassAnalyzer.peakDb - eqPrefs.getLimiterThreshold()).coerceAtLeast(0f) else 0f
             grBar.grDb = gr

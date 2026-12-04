@@ -10,8 +10,12 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import com.google.android.material.color.MaterialColors
+import kotlin.math.abs
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Epicenter tab: live bass spectrum (20-400 Hz, log axis) as a smooth filled curve, with the SWEEP marker. */
 class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
@@ -51,9 +55,36 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
     private val fill = Path()
     private val pill = RectF()
 
-    /** New frame from BassAnalyzer: [db] at [f] (same length). Rises fast, falls slowly, like the reference. */
-    fun push(f: FloatArray, db: FloatArray) {
+    /** "Without the generated sub": the observed spectrum minus the sub's power around its frequency (and 2×). */
+    private var original = FloatArray(0)
+
+    private fun estimateOriginal(db: FloatArray, subHz: Float, subAmp: Float) {
+        original = db.copyOf()
+        if (subHz <= 0f || subAmp <= 1e-4f) return
+        val subLin = subAmp.toDouble()
+        fun subtract(freq: Float) {
+            for (i in freqs.indices) {
+                val ratio = freqs[i] / freq
+                if (ratio < 0.9f || ratio > 1.1f) continue
+                // 1 at the centre of the sub's peak, 0 at ±10 % — the Hann window's main lobe is wide at 21 ms.
+                val w = 1 - abs(ratio - 1f) / 0.1f
+                val obs = pow(10f, db[i] / 20f).toDouble()
+                val sub = subLin * w
+                val orig = sqrt(max(0.0, obs * obs - sub * sub))
+                original[i] = (20f * log10(max(orig, 1e-5)).toFloat())
+            }
+        }
+        subtract(subHz)
+        if (subHz < 200f) subtract(subHz * 2f)
+    }
+
+    /**
+     * New frame: [db] at [f] (same length) — what plays, generated sub included — plus the sub itself
+     * ([subHz], [subAmp] linear). Rises fast, falls slowly, like the reference.
+     */
+    fun push(f: FloatArray, db: FloatArray, subHz: Float = 0f, subAmp: Float = 0f) {
         if (freqs.size != f.size) { freqs = f.copyOf(); smoothed = FloatArray(f.size) { dbBottom } }
+        estimateOriginal(db, subHz, subAmp)
         for (i in db.indices) {
             val v = db[i].coerceIn(dbBottom, dbTop)
             smoothed[i] = if (v > smoothed[i]) smoothed[i] + 0.6f * (v - smoothed[i]) else max(v, smoothed[i] - 1.2f)
@@ -76,6 +107,16 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
             canvas.drawText(f.toInt().toString(), xx, top + h + 14 * density, labelPaint)
         }
         if (freqs.isNotEmpty()) {
+            // Outline: the music without the generated sub (dim), drawn under the boosted curve.
+            if (original.isNotEmpty()) {
+                curve.reset()
+                val ostep = w / (original.size - 1)
+                for (i in original.indices) {
+                    val xx = i * ostep; val yy = y(original[i], top, h)
+                    if (i == 0) curve.moveTo(xx, yy) else curve.lineTo(xx, yy)
+                }
+                canvas.drawPath(curve, gridPaint)
+            }
             // Catmull-Rom through the points for the smooth look.
             curve.reset(); fill.reset()
             val pts = freqs.indices.map { x(freqs[it], w) to y(smoothed[it], top, h) }

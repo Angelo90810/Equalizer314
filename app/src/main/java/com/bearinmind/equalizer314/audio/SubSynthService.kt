@@ -44,6 +44,12 @@ class SubSynthService : Service() {
         @Volatile var running = false
             private set
 
+        /** The generated sub's frequency (Hz) and current level (linear), for the spectrum's comparison view. */
+        @Volatile var subHzNow = 0f
+            private set
+        @Volatile var subLevelNow = 0f
+            private set
+
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, SubSynthService::class.java))
 
         fun stop(context: Context) = context.stopService(Intent(context, SubSynthService::class.java))
@@ -113,12 +119,12 @@ class SubSynthService : Service() {
                 .coerceIn(0.25f, 4f)
             return noteAmp / factor * preamp
         }
-        BassAnalyzer.onNote = setOnNote@{ hz, amp ->
+        BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
             val s = Epicenter.settings
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) {
                 val sub = Epicenter.generationHz(s, hz)
-                synth.setTarget(sub, effAmp(amp) * Epicenter.gain(s))
+                synth.setTarget(sub, effAmp(amp) * Epicenter.gain(s), phase)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
                 BassAnalyzer.excludeHz = if (s.octaveDown && s.auto) sub else 0f
@@ -150,11 +156,14 @@ class SubSynthService : Service() {
                 if (Epicenter.testTone) {
                     // Diagnostic: a constant 90 Hz tone at -6 dBFS, independent of note tracking and pauses.
                     synth.setTarget(90f, 0.5f)
+                    Epicenter.liveSubHz = 90f
                     if (paused) { t.play(); paused = false }
                     silentFrames = 0
                     if (!announced) { announced = true; Log.i(TAG, "test tone on, fs=$fs") }
                 }
                 synth.render(out, CHUNK_FRAMES)
+                subLevelNow = synth.level.toFloat()
+                subHzNow = if (synth.level > 1e-5) Epicenter.liveSubHz else 0f
                 if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
                 if (silentFrames > fs * IDLE_PAUSE_MS / 1000) {
                     // Nothing to play: stop the stream (no idle output keeping the audio HAL awake), poll for a note.
@@ -202,6 +211,8 @@ class SubSynthService : Service() {
         thread = null
         Epicenter.liveNoteHz = 0f
         Epicenter.liveSubHz = 0f
+        subHzNow = 0f
+        subLevelNow = 0f
         running = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))

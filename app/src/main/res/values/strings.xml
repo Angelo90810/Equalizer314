@@ -499,4 +499,5 @@
     <string name="epic_note_outside">Note %1$d Hz detected, but outside the SWEEP band (SWEEP at %2$d Hz): set SWEEP to %1$d Hz, or use AUTO</string>
     <string name="epic_no_note">Waiting for a bass note (play something with bass)</string>
     <string name="epic_test_on">Diagnostic: constant 90 Hz tone, independent of everything. If you hear it, the generator works and the problem is level or frequency.</string>
+    <string name="epic_meter_legend">Filled: what plays, generated sub included · outline: the music without the sub</string>
 </resources>

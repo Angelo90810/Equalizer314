@@ -22,6 +22,8 @@ class SubSynth(private val fs: Int) {
 
     @Volatile private var targetHz = 0.0
     @Volatile private var targetAmp = 0.0
+    /** Phase of the music's note (rad); the sub follows it (halved), so it breathes with the song. */
+    @Volatile private var targetPhase = 0.0
     @Volatile private var seq = 0
     private var seenSeq = 0
     private var framesSinceUpdate = Long.MAX_VALUE / 2
@@ -29,6 +31,10 @@ class SubSynth(private val fs: Int) {
     private var hz = 0.0
     private var amp = 0.0
     private var phase = 0.0
+
+    /** The sub's waveform: fundamental + a little 2nd/3rd harmonic for warmth (a bare sine sounds artificial). */
+    private val H2 = 0.22
+    private val H3 = 0.08
 
     private fun coef(ms: Double) = exp(-1.0 / (fs * ms / 1000.0))
     private val glide = coef(GLIDE_MS)
@@ -38,10 +44,11 @@ class SubSynth(private val fs: Int) {
     /** Current output level, for idle detection and the UI. */
     val level: Double get() = amp
 
-    /** New note: generate [subHz] at amplitude [subAmp]. Any thread. */
-    fun setTarget(subHz: Float, subAmp: Float) {
+    /** New note: generate [subHz] at amplitude [subAmp], phase-locked to the note's phase. Any thread. */
+    fun setTarget(subHz: Float, subAmp: Float, notePhaseRad: Float = 0f) {
         targetHz = subHz.toDouble()
         targetAmp = subAmp.toDouble()
+        targetPhase = notePhaseRad.toDouble()
         seq++
     }
 
@@ -54,11 +61,22 @@ class SubSynth(private val fs: Int) {
             val live = framesSinceUpdate < holdFrames && targetHz > 0.0
             framesSinceUpdate++
             val wantAmp = if (live) targetAmp else 0.0
-            if (live) hz = if (hz <= 0.0) targetHz else glide * hz + (1 - glide) * targetHz
+            if (live) {
+                hz = if (hz <= 0.0) targetHz else glide * hz + (1 - glide) * targetHz
+                // Phase-lock to the note: the sub's phase tracks half the note's phase. The octave has a sign
+                // ambiguity, so walk the shortest way and cap the correction — never jump.
+                val want = -targetPhase / 2.0
+                var err = want - phase
+                while (err > PI) err -= 2 * PI
+                while (err < -PI) err += 2 * PI
+                val step = err.coerceIn(-0.25, 0.25)
+                phase += step
+            }
             amp = if (wantAmp > amp) attack * amp + (1 - attack) * wantAmp else release * amp + (1 - release) * wantAmp
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            val v = (CEILING * tanh(amp * sin(phase) / CEILING)).toFloat()
+            val wave = sin(phase) + H2 * sin(2 * phase) + H3 * sin(3 * phase)
+            val v = (CEILING * tanh(amp * wave / CEILING)).toFloat()
             out[2 * i] = v
             out[2 * i + 1] = v
         }

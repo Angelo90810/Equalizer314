@@ -27,7 +27,7 @@ class BassPitchTest {
     private fun median(f0: Double): Float {
         val p = BassPitch()
         val rnd = Random(f0.toInt())
-        val est = (0 until 15).map { p.estimate(window(f0, rnd), fs).first }.sorted()
+        val est = (0 until 15).map { p.estimate(window(f0, rnd), fs).hz }.sorted()
         return est[est.size / 2]
     }
 
@@ -44,6 +44,6 @@ class BassPitchTest {
 
     @Test
     fun silenceGivesNoNote() {
-        assertEquals(0f, BassPitch().estimate(FloatArray(n), fs).second, 0f)
+        assertEquals(0f, BassPitch().estimate(FloatArray(n), fs).amp, 0f)
     }
 }

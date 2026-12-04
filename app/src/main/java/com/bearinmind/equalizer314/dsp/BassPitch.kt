@@ -33,16 +33,21 @@ class BassPitch(private val minHz: Int = Epicenter.SWEEP_MIN.toInt(), private va
         tableFs = fs; tableN = n
     }
 
-    /** Returns (frequency Hz, amplitude) of the strongest candidate, or (0, 0) for a silent window. Candidates within
+    /** A fitted note: frequency, amplitude and phase (x[n] ≈ amp·cos(2πf·n/fs − phase)). */
+    data class NoteFit(val hz: Float, val amp: Float, val phaseRad: Float) {
+        val silent: Boolean get() = amp <= 0f
+    }
+
+    /** Fits the strongest candidate, or a silent [NoteFit] for a quiet window. Candidates within
      *  ±8 % of [excludeHz] and its first three harmonics are skipped (our own generated sub is in the output the
      *  Visualizer reads, and its soft-clip harmonics land inside the search range). */
-    fun estimate(x: FloatArray, fs: Int, excludeHz: Float = 0f): Pair<Float, Float> {
+    fun estimate(x: FloatArray, fs: Int, excludeHz: Float = 0f): NoteFit {
         val n = x.size
-        if (n < 64 || fs <= 0) return 0f to 0f
+        if (n < 64 || fs <= 0) return NoteFit(0f, 0f, 0f)
         tables(fs, n)
         var sum = 0.0
         for (v in x) sum += v
-        var bestHz = 0; var bestAmp2 = 0.0
+        var bestHz = 0; var bestAmp2 = 0.0; var bestPhase = 0.0
         val nD = n.toDouble()
         for (k in cosT.indices) {
             val f = minHz + k
@@ -63,8 +68,8 @@ class BassPitch(private val minHz: Int = Epicenter.SWEEP_MIN.toInt(), private va
             val dB = a11 * (xs * a33 - a23 * sum) - xc * (a12 * a33 - a23 * a13) + a13 * (a12 * sum - xs * a13)
             val pa = dA / det; val pb = dB / det
             val amp2 = pa * pa + pb * pb
-            if (amp2 > bestAmp2) { bestAmp2 = amp2; bestHz = minHz + k }
+            if (amp2 > bestAmp2) { bestAmp2 = amp2; bestHz = minHz + k; bestPhase = kotlin.math.atan2(pb, pa) }
         }
-        return bestHz.toFloat() to kotlin.math.sqrt(bestAmp2).toFloat()
+        return NoteFit(bestHz.toFloat(), kotlin.math.sqrt(bestAmp2).toFloat(), bestPhase.toFloat())
     }
 }
