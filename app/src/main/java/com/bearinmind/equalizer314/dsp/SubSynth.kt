@@ -55,23 +55,21 @@ class SubSynth(private val fs: Int) {
     fun reset() { amp = 0.0; hz = 0.0; phase = 0.0; framesSinceUpdate = Long.MAX_VALUE / 2 }
 
     fun render(out: FloatArray, frames: Int) {
-        if (seq != seenSeq) { seenSeq = seq; framesSinceUpdate = 0 }
+        if (seq != seenSeq) {
+            seenSeq = seq; framesSinceUpdate = 0
+            // Re-lock the phase once per update (never per sample: a per-sample pull would bend the pitch).
+            val want = -targetPhase / 2.0
+            var err = want - phase
+            while (err > PI) err -= 2 * PI
+            while (err < -PI) err += 2 * PI
+            phase += err.coerceIn(-0.25, 0.25)
+        }
         val holdFrames = (HOLD_S * fs).toLong()
         for (i in 0 until frames) {
             val live = framesSinceUpdate < holdFrames && targetHz > 0.0
             framesSinceUpdate++
             val wantAmp = if (live) targetAmp else 0.0
-            if (live) {
-                hz = if (hz <= 0.0) targetHz else glide * hz + (1 - glide) * targetHz
-                // Phase-lock to the note: the sub's phase tracks half the note's phase. The octave has a sign
-                // ambiguity, so walk the shortest way and cap the correction — never jump.
-                val want = -targetPhase / 2.0
-                var err = want - phase
-                while (err > PI) err -= 2 * PI
-                while (err < -PI) err += 2 * PI
-                val step = err.coerceIn(-0.25, 0.25)
-                phase += step
-            }
+            if (live) hz = if (hz <= 0.0) targetHz else glide * hz + (1 - glide) * targetHz
             amp = if (wantAmp > amp) attack * amp + (1 - attack) * wantAmp else release * amp + (1 - release) * wantAmp
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
