@@ -19,6 +19,11 @@ class EqApp : Application() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             Thread { com.bearinmind.equalizer314.audio.VirtualSurroundService.healStaleMutes(this) }.start()
         }
+        // A fresh process has no capture: whatever used it (surround, Epicenter) is off, even after a crash.
+        com.bearinmind.equalizer314.state.EqPreferencesManager(this).run {
+            saveVirtualSurroundOn(false)
+            if (getEpicenter().enabled) saveEpicenter(getEpicenter().copy(enabled = false))
+        }
     }
 
     // Black (AMOLED) theme: overlay every activity at creation; activities built under an older stamp recreate on resume.

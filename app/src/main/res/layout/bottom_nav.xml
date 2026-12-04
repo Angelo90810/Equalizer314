@@ -80,7 +80,7 @@
             android:contentDescription="@string/power"
             android:focusable="true" />
 
-        <!-- Right group: Limiter + Settings -->
+        <!-- Right group: Limiter + Epicenter + Settings -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_weight="1"
@@ -93,7 +93,7 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical"
                 android:gravity="center"
-                android:layout_marginEnd="36dp">
+                android:layout_marginEnd="24dp">
                 <ImageButton
                     android:id="@+id/navLimiterButton"
                     android:layout_width="28dp"
@@ -108,6 +108,30 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/on"
+                    android:textSize="8sp"
+                    android:textColor="#FF888888" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginEnd="24dp">
+                <ImageButton
+                    android:id="@+id/navEpicenterButton"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:src="@drawable/ic_nav_epicenter"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/epic_title"
+                    android:scaleType="centerInside"
+                    app:tint="?attr/colorOnSurface" />
+                <TextView
+                    android:id="@+id/navEpicenterStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/off_2"
                     android:textSize="8sp"
                     android:textColor="#FF888888" />
             </LinearLayout>

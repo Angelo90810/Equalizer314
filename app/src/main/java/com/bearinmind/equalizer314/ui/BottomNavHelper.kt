@@ -8,7 +8,7 @@ import android.widget.TextView
 import com.bearinmind.equalizer314.*
 import com.bearinmind.equalizer314.state.EqPreferencesManager
 
-enum class NavScreen { EQ, MBC, LIMITER, SETTINGS }
+enum class NavScreen { EQ, MBC, LIMITER, EPICENTER, SETTINGS }
 
 object BottomNavHelper {
 
@@ -44,6 +44,7 @@ object BottomNavHelper {
         val navEq = activity.findViewById<ImageButton>(R.id.navPresetsButton)
         val navMbc = activity.findViewById<ImageButton>(R.id.navMbcButton)
         val navLimiter = activity.findViewById<ImageButton>(R.id.navLimiterButton)
+        val navEpicenter = activity.findViewById<ImageButton>(R.id.navEpicenterButton)
         val navSettings = activity.findViewById<ImageButton>(R.id.navSettingsButton)
 
         fun navigateWithAnimation(targetScreen: NavScreen, navigate: () -> Unit) {
@@ -72,6 +73,12 @@ object BottomNavHelper {
                 activity.overridePendingTransition(R.anim.fade_in, R.anim.fade_out)
             }
         }
+        navEpicenter.setOnClickListener {
+            navigateWithAnimation(NavScreen.EPICENTER) {
+                activity.startActivity(Intent(activity, EpicenterActivity::class.java))
+                activity.overridePendingTransition(R.anim.fade_in, R.anim.fade_out)
+            }
+        }
         navSettings.setOnClickListener {
             navigateWithAnimation(NavScreen.SETTINGS) {
                 activity.startActivity(Intent(activity, MainActivity::class.java).apply {
@@ -92,6 +99,7 @@ object BottomNavHelper {
         val navEq = activity.findViewById<ImageButton>(R.id.navPresetsButton)
         val navMbc = activity.findViewById<ImageButton>(R.id.navMbcButton)
         val navLimiter = activity.findViewById<ImageButton>(R.id.navLimiterButton)
+        val navEpicenter = activity.findViewById<ImageButton>(R.id.navEpicenterButton)
         val navSettings = activity.findViewById<ImageButton>(R.id.navSettingsButton)
 
         val density = activity.resources.displayMetrics.density
@@ -99,6 +107,7 @@ object BottomNavHelper {
             navEq to (currentScreen == NavScreen.EQ),
             navMbc to (currentScreen == NavScreen.MBC),
             navLimiter to (currentScreen == NavScreen.LIMITER),
+            navEpicenter to (currentScreen == NavScreen.EPICENTER),
             navSettings to (currentScreen == NavScreen.SETTINGS)
         )
         val active = activeColor(activity); val dim = dimColor(activity)
@@ -124,6 +133,7 @@ object BottomNavHelper {
         val navEq = activity.findViewById<ImageButton>(R.id.navPresetsButton)
         val navMbc = activity.findViewById<ImageButton>(R.id.navMbcButton)
         val navLimiter = activity.findViewById<ImageButton>(R.id.navLimiterButton)
+        val navEpicenter = activity.findViewById<ImageButton>(R.id.navEpicenterButton)
         val navSettings = activity.findViewById<ImageButton>(R.id.navSettingsButton)
 
         val density = activity.resources.displayMetrics.density
@@ -131,6 +141,7 @@ object BottomNavHelper {
             navEq to (currentScreen == NavScreen.EQ),
             navMbc to (currentScreen == NavScreen.MBC),
             navLimiter to (currentScreen == NavScreen.LIMITER),
+            navEpicenter to (currentScreen == NavScreen.EPICENTER),
             navSettings to (currentScreen == NavScreen.SETTINGS)
         )
         val active = activeColor(activity); val dim = dimColor(activity)
@@ -166,6 +177,14 @@ object BottomNavHelper {
 
         limiterStatus.text = activity.getString(if (limiterOn) com.bearinmind.equalizer314.R.string.on else com.bearinmind.equalizer314.R.string.off_2)
         limiterStatus.setTextColor(if (limiterOn) onCol else OFF_COLOR)
+
+        // On only while the capture it runs in is up.
+        activity.findViewById<TextView>(R.id.navEpicenterStatus)?.let { epicStatus ->
+            val epicOn = eqPrefs.getEpicenter().enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+                com.bearinmind.equalizer314.audio.VirtualSurroundService.isRunning
+            epicStatus.text = activity.getString(if (epicOn) com.bearinmind.equalizer314.R.string.on else com.bearinmind.equalizer314.R.string.off_2)
+            epicStatus.setTextColor(if (epicOn) onCol else OFF_COLOR)
+        }
     }
 
     private fun makePowerBg(density: Float, fillColor: Int, strokeColor: Int, rippleColor: Int): android.graphics.drawable.RippleDrawable {

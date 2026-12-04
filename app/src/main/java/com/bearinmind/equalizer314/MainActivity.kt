@@ -1183,6 +1183,10 @@ class  MainActivity : AppCompatActivity() {
             startActivity(Intent(this, LimiterActivity::class.java))
             overridePendingTransition(R.anim.fade_in, R.anim.fade_out)
         }
+        findViewById<ImageButton>(R.id.navEpicenterButton).setOnClickListener {
+            startActivity(Intent(this, EpicenterActivity::class.java))
+            overridePendingTransition(R.anim.fade_in, R.anim.fade_out)
+        }
         powerFab.setOnClickListener { onPowerTap() }
 
         // Visualizer toggle + Edit + Reset + Undo/Redo + Band points toggle + Save preset
@@ -3054,6 +3058,7 @@ class  MainActivity : AppCompatActivity() {
         "MainActivity" to MainActivity::class.java,
         "MbcActivity" to MbcActivity::class.java,
         "LimiterActivity" to LimiterActivity::class.java,
+        "EpicenterActivity" to EpicenterActivity::class.java,
         "EnvironmentalReverbActivity" to EnvironmentalReverbActivity::class.java,
         "ChannelSideEqActivity" to ChannelSideEqActivity::class.java,
         "ExperimentalActivity" to ExperimentalActivity::class.java,

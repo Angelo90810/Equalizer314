@@ -56,8 +56,12 @@ class Epicenter(private val sampleRate: Int) {
         /** Shared by the UI and the capture thread (same process); the engine picks a new value up on its next block. */
         @Volatile var settings = Settings()
 
-        /** Restored-bass level after gating, for the "restoring" indicator. */
+        /** Restored-bass peak of the last block (after gating), for the meter. */
         @Volatile var activity = 0f
+            private set
+
+        /** Peak of the 55-120 Hz harmonics the restoration listens to, last block, for the meter. */
+        @Volatile var inputLevel = 0f
             private set
     }
 
@@ -164,19 +168,21 @@ class Epicenter(private val sampleRate: Int) {
         bandEnv = 0.0; armed = false; polarity = 1.0
         midEnv = 0.0; sideEnv = 0.0; gate = 0.0; limEnv = 0.0; outEnv = 0.0; act = 0.0
         activity = 0f
+        inputLevel = 0f
     }
 
     fun process(buf: FloatArray, frames: Int) {
         val s = settings
         if (s !== applied) apply(s)
         if (!s.enabled && wet == 0.0) {
-            if (act != 0.0) { act = 0.0; activity = 0f }
+            if (act != 0.0) { act = 0.0; activity = 0f; inputLevel = 0f }
             return
         }
         val target = if (s.enabled) 1.0 else 0.0
         val gain = MAX_GAIN * s.intensity.coerceIn(0f, 1f).toDouble()
         val ceil = ceiling
         var peakAct = 0.0
+        var peakIn = 0.0
 
         for (i in 0 until frames) {
             val l = buf[2 * i].toDouble()
@@ -189,6 +195,7 @@ class Epicenter(private val sampleRate: Int) {
             // Demodulator: polarity flips at every rising zero crossing, so it changes every other cycle and the
             // product carries half the band's frequency. Hysteresis keeps noise from clocking the flip-flop.
             val a = abs(band)
+            if (a > peakIn) peakIn = a
             bandEnv = if (a > bandEnv) bandAtt * bandEnv + (1 - bandAtt) * a else bandRel * bandEnv + (1 - bandRel) * a
             val th = 0.1 * bandEnv + 1e-6
             if (band < -th) armed = true
@@ -234,5 +241,6 @@ class Epicenter(private val sampleRate: Int) {
         }
         act = peakAct
         activity = peakAct.toFloat()
+        inputLevel = peakIn.toFloat()
     }
 }

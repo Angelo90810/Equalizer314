@@ -120,6 +120,11 @@
             android:theme="@style/Theme.Equalizer314" />
 
         <activity
+            android:name="com.bearinmind.equalizer314.EpicenterActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Equalizer314" />
+
+        <activity
             android:name="com.bearinmind.equalizer314.AutoEqActivity"
             android:exported="false"
             android:theme="@style/Theme.Equalizer314" />
