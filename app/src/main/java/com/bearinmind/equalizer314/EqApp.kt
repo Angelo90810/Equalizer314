@@ -12,17 +12,14 @@ class EqApp : Application() {
     override fun onCreate() {
         super.onCreate()
         applyNightMode(this)
+        // The DP writer reads the Epicenter from memory; load it before any service starts the effect.
+        com.bearinmind.equalizer314.dsp.Epicenter.settings = com.bearinmind.equalizer314.state.EqPreferencesManager(this).getEpicenter()
         registerActivityLifecycleCallbacks(amoledHook)
         // TV Mode: app-wide screen tracking (peer nav-follow) + the remote-controlled touch lock on every activity.
         com.bearinmind.equalizer314.remote.RemoteScrim.install(this)
         // A killed virtual-surround run leaves other apps muted (issue #128); undo it as soon as the process is back.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             Thread { com.bearinmind.equalizer314.audio.VirtualSurroundService.healStaleMutes(this) }.start()
-        }
-        // A fresh process has no capture: whatever used it (surround, Epicenter) is off, even after a crash.
-        com.bearinmind.equalizer314.state.EqPreferencesManager(this).run {
-            saveVirtualSurroundOn(false)
-            if (getEpicenter().enabled) saveEpicenter(getEpicenter().copy(enabled = false))
         }
     }
 

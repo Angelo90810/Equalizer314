@@ -539,12 +539,31 @@ class ExperimentalActivity : AppCompatActivity() {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) importHrir(uri) }
 
-    /** Starts the capture for the surround; on a refusal the surround is switched back off. */
-    private val vsStarter = com.bearinmind.equalizer314.audio.CaptureStarter(
-        this, R.string.vs_needs_android_10, R.string.vs_needs_record_permission
-    ) { started ->
-        if (!started) eqPrefs.saveVirtualSurroundOn(false)
+    private val vsConsent = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+        ) {
+            androidx.core.content.ContextCompat.startForegroundService(
+                this,
+                android.content.Intent(this, com.bearinmind.equalizer314.audio.VirtualSurroundService::class.java)
+                    .setAction(com.bearinmind.equalizer314.audio.VirtualSurroundService.ACTION_START)
+                    .putExtra(com.bearinmind.equalizer314.audio.VirtualSurroundService.EXTRA_RESULT_CODE, result.resultCode)
+                    .putExtra(com.bearinmind.equalizer314.audio.VirtualSurroundService.EXTRA_RESULT_DATA, data)
+            )
+        }
         syncVirtualSurround()
+    }
+
+    private val vsRecordPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) requestVsConsent() else {
+            vsToast(getString(R.string.vs_needs_record_permission))
+            syncVirtualSurround()
+        }
     }
 
     private val vsStateReceiver = object : android.content.BroadcastReceiver() {
@@ -557,9 +576,7 @@ class ExperimentalActivity : AppCompatActivity() {
                 if (vsSyncing) return@setOnCheckedChangeListener
                 if (isChecked) startVirtualSurround()
                 else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    // The Epicenter may keep the capture running; refresh stops it only when nothing uses it.
-                    eqPrefs.saveVirtualSurroundOn(false)
-                    com.bearinmind.equalizer314.audio.VirtualSurroundService.refresh(this)
+                    com.bearinmind.equalizer314.audio.VirtualSurroundService.stop(this)
                 }
             }
         findViewById<android.view.View>(R.id.expVsHrirButton).setOnClickListener { showHrirPicker() }
@@ -569,13 +586,17 @@ class ExperimentalActivity : AppCompatActivity() {
     private fun vsToast(text: String) =
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
 
-    /** Surround-only checks, then the capture: joins a running one (the Epicenter's) or starts it. */
+    /** Checks first, then the record permission, then Android's "start recording?" consent; the service starts on consent. */
     private fun startVirtualSurround() {
         val problem = when {
             android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q -> R.string.vs_needs_android_10
             !com.bearinmind.equalizer314.audio.HrirConvolver.available -> R.string.vs_engine_unavailable
             !com.bearinmind.equalizer314.state.HrirLibrary.exists(this, eqPrefs.getVirtualSurroundHrir()) -> R.string.vs_choose_hrir_first
-            else -> vsStarter.problem()
+            // Session mode keeps per-app DPs on the very sessions the capture mutes.
+            eqPrefs.getAudioRoutingMode() == 1 -> R.string.vs_needs_system_wide
+            // Compatibility mode puts the EQ on each app's session too, the same clash.
+            eqPrefs.getOutputSessionCompatibility() -> R.string.vs_needs_no_compat
+            else -> null
         }
         if (problem != null) {
             vsToast(getString(problem))
@@ -583,12 +604,25 @@ class ExperimentalActivity : AppCompatActivity() {
             if (problem == R.string.vs_choose_hrir_first) showHrirPicker()
             return
         }
-        eqPrefs.saveVirtualSurroundOn(true)
-        if (com.bearinmind.equalizer314.audio.VirtualSurroundService.isRunning) {
-            com.bearinmind.equalizer314.audio.VirtualSurroundService.reload(this)
-            syncVirtualSurround()
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            vsRecordPermission.launch(android.Manifest.permission.RECORD_AUDIO)
         } else {
-            vsStarter.start()
+            requestVsConsent()
+        }
+    }
+
+    private fun requestVsConsent() {
+        val mpm = getSystemService(android.media.projection.MediaProjectionManager::class.java) ?: return
+        // Android 14+: preselect the whole device; a single-app share would capture nothing else.
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            mpm.createScreenCaptureIntent()
+        }
+        try {
+            vsConsent.launch(intent)
+        } catch (_: Exception) {
+            syncVirtualSurround()
         }
     }
 
@@ -606,13 +640,8 @@ class ExperimentalActivity : AppCompatActivity() {
         }
         val svc = com.bearinmind.equalizer314.audio.VirtualSurroundService
         vsSyncing = true
-        switch.isChecked = svc.isRunning && eqPrefs.getVirtualSurroundOn()
+        switch.isChecked = svc.isRunning
         vsSyncing = false
-        // The capture can be running for the Epicenter alone; then the surround card stays idle.
-        if (svc.isRunning && !eqPrefs.getVirtualSurroundOn()) {
-            status.text = name?.let { eqPrefs.getHrirInfo(it) } ?: ""
-            return
-        }
         status.text = when (svc.status) {
             com.bearinmind.equalizer314.audio.VirtualSurroundService.Status.STARTING -> getString(R.string.vs_status_starting)
             com.bearinmind.equalizer314.audio.VirtualSurroundService.Status.RUNNING ->

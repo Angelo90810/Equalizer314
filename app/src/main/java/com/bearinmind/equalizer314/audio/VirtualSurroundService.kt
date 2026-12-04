@@ -31,7 +31,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.IntentCompat
 import com.bearinmind.equalizer314.MainActivity
 import com.bearinmind.equalizer314.R
-import com.bearinmind.equalizer314.dsp.Epicenter
 import com.bearinmind.equalizer314.state.EqPreferencesManager
 import com.bearinmind.equalizer314.state.HrirLibrary
 import java.util.concurrent.atomic.AtomicReference
@@ -78,12 +77,6 @@ class VirtualSurroundService : Service() {
 
         fun stop(context: Context) {
             if (isRunning) context.startService(Intent(context, VirtualSurroundService::class.java).setAction(ACTION_STOP))
-        }
-
-        /** Surround or Epicenter switched: stop when neither wants the capture any more, else apply the change live. */
-        fun refresh(context: Context) {
-            val prefs = EqPreferencesManager(context)
-            if (!prefs.getVirtualSurroundOn() && !prefs.getEpicenter().enabled) stop(context) else reload(context)
         }
 
         /** Pick up a newly chosen HRIR while running; after a failed run, the user acting on the card clears the old error. */
@@ -133,8 +126,6 @@ class VirtualSurroundService : Service() {
     @Volatile private var matchUids: IntArray? = null
     @Volatile private var recreateRecord = false
     private val pendingConvolver = AtomicReference<HrirConvolver?>(null)
-    /** Surround switched off while the Epicenter keeps the capture running: drop the HRIR. */
-    @Volatile private var dropConvolver = false
     private var muter: SessionMuter? = null
     private var sampleRate = 48000
 
@@ -143,11 +134,7 @@ class VirtualSurroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopSelf()
-            ACTION_RELOAD -> if (running) Thread({
-                val next = loadConvolver()
-                if (next != null) pendingConvolver.getAndSet(next)?.release() else dropConvolver = true
-                runCatching { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification()) }
-            }, "VirtualSurroundLoad").start()
+            ACTION_RELOAD -> if (running) Thread({ loadConvolver()?.let { pendingConvolver.getAndSet(it)?.release() } }, "VirtualSurroundLoad").start()
             ACTION_START -> if (!running) start(intent)
             else -> stopSelf()
         }
@@ -196,10 +183,7 @@ class VirtualSurroundService : Service() {
     }
 
     private fun loadConvolver(): HrirConvolver? {
-        val prefs = EqPreferencesManager(this)
-        if (!prefs.getVirtualSurroundOn()) return null
-        val name = prefs.getVirtualSurroundHrir()
-            ?.takeIf { HrirLibrary.exists(this, it) } ?: return null
+        val name = EqPreferencesManager(this).getVirtualSurroundHrir() ?: return null
         return try {
             HrirConvolver.create(HrirLibrary.load(this, name, sampleRate), CHUNK_FRAMES)
         } catch (t: Throwable) {
@@ -210,15 +194,11 @@ class VirtualSurroundService : Service() {
 
     private fun runEngine(mp: MediaProjection) {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
-        val prefs = EqPreferencesManager(this)
-        Epicenter.settings = prefs.getEpicenter()
         var conv = loadConvolver()
-        // Surround on needs its HRIR; with only the Epicenter on, the capture runs without one.
-        if (conv == null && (prefs.getVirtualSurroundOn() || !Epicenter.settings.enabled)) {
+        if (conv == null) {
             Handler(Looper.getMainLooper()).post { fail(ERROR_HRIR) }
             return
         }
-        val epicenter = Epicenter(sampleRate)
         var rec: AudioRecord? = null
         var track: AudioTrack? = null
         try {
@@ -234,7 +214,6 @@ class VirtualSurroundService : Service() {
             var paused = false
             while (running) {
                 pendingConvolver.getAndSet(null)?.let { next -> conv?.release(); conv = next }
-                if (dropConvolver) { dropConvolver = false; conv?.release(); conv = null }
                 if (recreateRecord) {
                     // A new exclusion list only applies to a new AudioRecord (same projection).
                     recreateRecord = false
@@ -251,12 +230,10 @@ class VirtualSurroundService : Service() {
                 val frames = n / 2
                 if (isSilent(buf, n)) silentFrames += frames else silentFrames = 0
                 if (silentFrames > sampleRate * IDLE_PAUSE_MS / 1000) {
-                    if (!paused) { t.pause(); t.flush(); conv?.reset(); epicenter.reset(); paused = true }
+                    if (!paused) { t.pause(); t.flush(); conv?.reset(); paused = true }
                     continue
                 }
                 if (paused) { t.play(); paused = false }
-                // Epicenter first: it sits between the source and everything else, like the hardware unit.
-                epicenter.process(buf, frames)
                 conv?.process(buf, frames)
                 t.write(buf, 0, frames * 2, AudioTrack.WRITE_BLOCKING)
             }
@@ -361,13 +338,6 @@ class VirtualSurroundService : Service() {
         projection = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         mutedApps = 0
-        // Both users of the capture are off once it ends (a new run needs Android's consent again).
-        EqPreferencesManager(this).run {
-            saveVirtualSurroundOn(false)
-            val epic = getEpicenter().copy(enabled = false)
-            saveEpicenter(epic)
-            Epicenter.settings = epic
-        }
         if (status != Status.FAILED) setStatus(Status.OFF) else sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
         super.onDestroy()
     }
@@ -391,12 +361,10 @@ class VirtualSurroundService : Service() {
             this, 0, Intent(this, VirtualSurroundService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val prefs = EqPreferencesManager(this)
-        val surround = prefs.getVirtualSurroundOn()
-        val hrir = if (surround) prefs.getVirtualSurroundHrir() ?: "" else ""
+        val hrir = EqPreferencesManager(this).getVirtualSurroundHrir() ?: ""
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_nav_equalizer)
-            .setContentTitle(getString(if (surround) R.string.vs_notif_title else R.string.epic_notif_title))
+            .setContentTitle(getString(R.string.vs_notif_title))
             .setContentText(hrir)
             .setContentIntent(open)
             .setOngoing(true)

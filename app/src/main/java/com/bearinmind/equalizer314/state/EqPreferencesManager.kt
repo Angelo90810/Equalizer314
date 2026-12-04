@@ -283,11 +283,8 @@ class EqPreferencesManager(context: Context) {
     fun saveVirtualSurroundHrir(name: String?) { prefs.edit().putString("vsHrir", name).apply() }
     fun getHrirInfo(name: String): String? = prefs.getString("vsHrirInfo_$name", null)
     fun saveHrirInfo(name: String, info: String?) { prefs.edit().putString("vsHrirInfo_$name", info).apply() }
-    // The capture serves two users: the surround (HRIR) and the Epicenter; it runs while either is on.
-    fun getVirtualSurroundOn(): Boolean = prefs.getBoolean("vsSurroundOn", false)
-    fun saveVirtualSurroundOn(on: Boolean) { prefs.edit().putBoolean("vsSurroundOn", on).apply() }
 
-    // Epicenter bass restoration (runs in the Virtual Surround capture); defaults are the Epicenter's factory settings.
+    // Epicenter bass enhancer (DynamicsProcessing Pre-EQ + MBC bass band); defaults are the Epicenter's factory settings.
     fun getEpicenter(): com.bearinmind.equalizer314.dsp.Epicenter.Settings {
         val d = com.bearinmind.equalizer314.dsp.Epicenter.Settings()
         return com.bearinmind.equalizer314.dsp.Epicenter.Settings(
@@ -297,7 +294,6 @@ class EqPreferencesManager(context: Context) {
             widthHz = prefs.getFloat("epicWidth", d.widthHz),
             outputLevel = prefs.getInt("epicOutput", d.outputLevel),
             pfmHz = prefs.getFloat("epicPfm", d.pfmHz),
-            voiceGuard = prefs.getBoolean("epicVoiceGuard", d.voiceGuard),
         )
     }
     fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
@@ -308,7 +304,6 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicWidth", s.widthHz)
             .putInt("epicOutput", s.outputLevel)
             .putFloat("epicPfm", s.pfmHz)
-            .putBoolean("epicVoiceGuard", s.voiceGuard)
             .apply()
     }
 

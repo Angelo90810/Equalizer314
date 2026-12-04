@@ -477,21 +477,14 @@
     <string name="output_session_compatibility">Audio output compatibility</string>
     <string name="output_session_compatibility_description">Use app audio sessions when system-wide processing does not reach your output. System-wide applies the current settings to all detected media sessions; Session-based keeps app presets. Requires session detection. New sessions may take a moment to attach.</string>
     <string name="epic_title">Epicenter</string>
-    <string name="epic_desc">Bass restoration like AudioControl\'s Epicenter: rebuilds the low bass that mastering cut, one octave below the harmonics that are still in the music. Turning it on starts the app-audio capture (Android asks to allow recording).</string>
+    <string name="epic_desc">Bass enhancer after AudioControl\'s Epicenter, built on the same engine as the EQ, compressor and limiter: Para-Bass (Sweep/Width) and the PFM subsonic filter shape the low end, and a bass band lifts quiet bass and holds loud bass under the Bass Output ceiling. It enhances the bass in the track; it can\'t rebuild bass that mastering removed.</string>
     <string name="epic_intensity_pct">Intensity (%)</string>
     <string name="epic_sweep_hz">Sweep (Hz)</string>
     <string name="epic_width_hz">Width (Hz)</string>
     <string name="epic_output_v">Bass Output (V)</string>
     <string name="epic_pfm_hz">PFM subsonic (Hz)</string>
-    <string name="epic_voice_guard">Voice detector</string>
-    <string name="epic_voice_guard_desc">Holds the effect off on speech (mono) so voices don\'t get a fake rumble</string>
-    <string name="epic_meter_legend">Outline: harmonics heard (55–120 Hz) · filled: bass restored · dashed: Bass Output ceiling</string>
-    <string name="epic_status_starting">Starting the capture…</string>
-    <string name="epic_status_restoring">Restoring bass</string>
-    <string name="epic_status_idle">On, waiting for bass to restore</string>
-    <string name="epic_status_stopped">Stopped: %1$s</string>
-    <string name="epic_needs_android_10">The Epicenter needs Android 10 or newer</string>
-    <string name="epic_needs_record_permission">The Epicenter needs the audio recording permission</string>
-    <string name="epic_notif_title">Epicenter on</string>
-    <string name="epic_note">Only works in apps that announce their audio (or with DUMP permission). Turn down EQ bass boosts first: the Epicenter adds bass on top of them.</string>
+    <string name="epic_meter_legend">Output, estimated: outline = full band, filled = bass below 120 Hz, dashed = Bass Output ceiling</string>
+    <string name="epic_status_power_off">The EQ engine is off: turn on the power button for the Epicenter to work</string>
+    <string name="epic_status_compressor">The compressor is on: it owns the bass band, so Bass Output and the bass lift pause (Para-Bass and PFM keep working)</string>
+    <string name="epic_note">Turn down EQ bass boosts first: the Epicenter adds bass on top of them. Turning it on or off may cause a short audio gap once.</string>
 </resources>

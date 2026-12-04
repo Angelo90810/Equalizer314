@@ -178,10 +178,8 @@ object BottomNavHelper {
         limiterStatus.text = activity.getString(if (limiterOn) com.bearinmind.equalizer314.R.string.on else com.bearinmind.equalizer314.R.string.off_2)
         limiterStatus.setTextColor(if (limiterOn) onCol else OFF_COLOR)
 
-        // On only while the capture it runs in is up.
         activity.findViewById<TextView>(R.id.navEpicenterStatus)?.let { epicStatus ->
-            val epicOn = eqPrefs.getEpicenter().enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
-                com.bearinmind.equalizer314.audio.VirtualSurroundService.isRunning
+            val epicOn = eqPrefs.getEpicenter().enabled
             epicStatus.text = activity.getString(if (epicOn) com.bearinmind.equalizer314.R.string.on else com.bearinmind.equalizer314.R.string.off_2)
             epicStatus.setTextColor(if (epicOn) onCol else OFF_COLOR)
         }
