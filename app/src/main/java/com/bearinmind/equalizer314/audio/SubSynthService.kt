@@ -50,12 +50,8 @@ class SubSynthService : Service() {
         @Volatile var subLevelNow = 0f
             private set
 
-        /** Amplitudes of the generated wave's components (fundamental, 2nd, 3rd), for the spectrum's subtraction. */
+        /** Amplitude of the generated wave's fundamental, for the spectrum's "without sub" outline. */
         @Volatile var subFundAmp = 0f
-            private set
-        @Volatile var subH2Amp = 0f
-            private set
-        @Volatile var subH3Amp = 0f
             private set
 
         /** Ring of the last ~200 ms of generated samples, for the live waveform view (written by the engine). */
@@ -183,10 +179,7 @@ class SubSynthService : Service() {
                 }
                 subLevelNow = synth.level.toFloat()
                 subHzNow = if (synth.level > 1e-5) Epicenter.liveSubHz else 0f
-                val m = com.bearinmind.equalizer314.dsp.SubSynth.mix(subHzNow.toDouble())
-                subFundAmp = subLevelNow * m[0]
-                subH2Amp = subLevelNow * m[1]
-                subH3Amp = subLevelNow * m[2]
+                subFundAmp = subLevelNow * com.bearinmind.equalizer314.dsp.SubSynth.mix(subHzNow.toDouble())[0]
                 if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
                 if (silentFrames > fs * IDLE_PAUSE_MS / 1000) {
                     // Nothing to play: stop the stream (no idle output keeping the audio HAL awake), poll for a note.
@@ -237,8 +230,6 @@ class SubSynthService : Service() {
         subHzNow = 0f
         subLevelNow = 0f
         subFundAmp = 0f
-        subH2Amp = 0f
-        subH3Amp = 0f
         running = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))

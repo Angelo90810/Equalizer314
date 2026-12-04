@@ -72,45 +72,38 @@ class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: Attrib
     private var original = FloatArray(0)
 
     /**
-     * Removes the generated sub from the observed spectrum: its window is only 21 ms, so a sine spreads over a
-     * Hann main lobe ±~94 Hz — subtracting a narrow spike left two humps behind (the artifact that moved with the
-     * generated frequency). Each component is subtracted with the lobe's own shape.
+     * "Music without the generated sub": removes ONLY the sub's fundamental from the SMOOTHED curve — same data as
+     * the fill, so the two curves never tear apart. The 2×/3× subtractions were cutting real music energy and
+     * drawing fake dips in the 150-225 Hz region; their remaining bump is small and honest.
      */
-    private fun estimateOriginal(
-        db: FloatArray, subHz: Float, fundAmp: Float, h2Amp: Float, h3Amp: Float,
-    ) {
-        original = db.copyOf()
-        if (subHz <= 0f) return
+    private fun estimateOriginal(smoothedDb: FloatArray, subHz: Float, fundAmp: Float) {
+        original = smoothedDb.copyOf()
+        if (subHz <= 0f || fundAmp <= 1e-4f) return
         val lobeHz = 94.0
-        fun subtract(freq: Float, amp: Float) {
-            if (amp <= 1e-4f) return
-            val ampLin = amp.toDouble()
-            for (i in freqs.indices) {
-                val offset = abs(freqs[i] - freq)
-                if (offset >= lobeHz) continue
-                val w = cos(PI / 2.0 * (offset / lobeHz)) // Hann main-lobe amplitude shape: 1 at the centre, 0 at the edges
-                val obs = Math.pow(10.0, (db[i] / 20f).toDouble())
-                val sub = ampLin * w
-                val orig = Math.sqrt(max(0.0, obs * obs - sub * sub))
-                original[i] = (20.0 * Math.log10(max(orig, 1e-5))).toFloat()
-            }
+        val ampLin = fundAmp.toDouble()
+        for (i in freqs.indices) {
+            val offset = abs(freqs[i] - subHz)
+            if (offset >= lobeHz) continue
+            val w = cos(PI / 2.0 * (offset / lobeHz)) // Hann main-lobe amplitude shape: 1 at the centre, 0 at the edges
+            val obs = Math.pow(10.0, (smoothedDb[i] / 20f).toDouble())
+            val sub = ampLin * w
+            val orig = Math.sqrt(max(0.0, obs * obs - sub * sub))
+            original[i] = (20.0 * Math.log10(max(orig, 1e-5))).toFloat()
         }
-        subtract(subHz, fundAmp)
-        subtract(subHz * 2f, h2Amp)
-        subtract(subHz * 3f, h3Amp)
     }
 
     /**
      * New frame: [db] at [f] (same length) — what plays, generated sub included — plus the sub itself
      * ([subHz], [subAmp] linear). Rises fast, falls slowly, like the reference.
      */
-    fun push(f: FloatArray, db: FloatArray, subHz: Float = 0f, fundAmp: Float = 0f, h2Amp: Float = 0f, h3Amp: Float = 0f) {
+    fun push(f: FloatArray, db: FloatArray, subHz: Float = 0f, fundAmp: Float = 0f) {
         if (freqs.size != f.size) { freqs = f.copyOf(); smoothed = FloatArray(f.size) { dbBottom } }
-        estimateOriginal(db, subHz, fundAmp, h2Amp, h3Amp)
         for (i in db.indices) {
             val v = db[i].coerceIn(dbBottom, dbTop)
             smoothed[i] = if (v > smoothed[i]) smoothed[i] + 0.6f * (v - smoothed[i]) else max(v, smoothed[i] - 1.2f)
         }
+        // After the smoothing, so both curves share the same data (no tearing between outline and fill).
+        estimateOriginal(smoothed, subHz, fundAmp)
         invalidate()
     }
 
