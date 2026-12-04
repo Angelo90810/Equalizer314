@@ -34,11 +34,18 @@ class SubSynth(private val fs: Int) {
     private var phase = 0.0
 
     /** The sub's waveform: fundamental + a little 2nd/3rd harmonic for warmth (a bare sine sounds artificial). */
-    // Tuned for intra-auricular phones: the tiny drivers don't reproduce the sub fundamental well, so the
-    // harmonics carry the sensation (the ear rebuilds the low note from them — psychoacoustic bass).
-    private val H2 = 0.40f
-    private val H3 = 0.25f
-    private val H4 = 0.12f
+    // Tuned for intra-auricular phones, per generated frequency: below ~55 Hz the driver can't reproduce the
+    // fundamental, so the harmonics carry the sensation (the ear rebuilds the low note from them); at 60-120 Hz
+    // the fundamental plays and the harmonics only add punch.
+    private fun mix(hz: Double): FloatArray {
+        val w = ((hz - 30.0) / 25.0).coerceIn(0.0, 1.0) // 0 = deep sub (26-55 Hz), 1 = note range (55+)
+        return floatArrayOf(
+            (0.25f + 0.75f * w.toFloat()),   // fundamental
+            (1.00f - 0.60f * w.toFloat()),   // 2nd (the note itself)
+            (0.55f - 0.30f * w.toFloat()),   // 3rd
+            (0.30f - 0.18f * w.toFloat()),   // 4th
+        )
+    }
 
     private fun coef(ms: Double) = exp(-1.0 / (fs * ms / 1000.0))
     private val glide = coef(GLIDE_MS)
@@ -83,7 +90,8 @@ class SubSynth(private val fs: Int) {
             pendingPhaseErr *= (1.0 - 1.0 / 12000.0)
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            val wave = sin(phase) + H2 * sin(2 * phase) + H3 * sin(3 * phase) + H4 * sin(4 * phase)
+            val m = mix(hz)
+            val wave = m[0] * sin(phase) + m[1] * sin(2 * phase) + m[2] * sin(3 * phase) + m[3] * sin(4 * phase)
             val v = (CEILING * tanh(amp * wave / CEILING)).toFloat()
             out[2 * i] = v
             out[2 * i + 1] = v

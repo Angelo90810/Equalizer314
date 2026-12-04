@@ -51,10 +51,14 @@ class EpicenterWaveView @JvmOverloads constructor(context: Context, attrs: Attri
         }
     }
 
-    /** Draws the last [count] samples of [ring] (ending at [idx]) across the width. */
+    /**
+     * Draws the last [count] samples of [ring] (ending at [idx]) across the width. While the ring hasn't wrapped yet
+     * only the filled part is drawn — reading behind a fresh ring draws a spike where stale zeros meet real samples.
+     */
     private fun trace(canvas: Canvas, ring: FloatArray, idx: Int, count: Int, x0: Float, yCenter: Float, half: Float, paint: Paint) {
         val n = ring.size
-        val shown = minOf(count, n)
+        val shown = if (idx >= n) minOf(count, n) else minOf(count, idx)
+        if (shown < 2) return
         val start = (idx - shown + n) % n
         val step = width / (shown - 1).coerceAtLeast(1)
         path.reset()
