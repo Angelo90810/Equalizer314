@@ -42,8 +42,8 @@ class SubSynthTest {
     @Test
     fun playsTheRequestedSubAtTheRequestedLevel() {
         val out = render(SubSynth(fs), 1.0, 41f, 0.3f, true)
-        // At 41 Hz the adaptive mix weights the harmonics (the fundamental lands ~0.155 after the ceiling).
-        assertEquals(0.155, amp(out, fs / 2, fs, 41.0), 0.02)
+        // At 41 Hz the adaptive mix weights the harmonics (the fundamental lands ~0.195 after the ceiling).
+        assertEquals(0.195, amp(out, fs / 2, fs, 41.0), 0.02)
     }
 
     @Test
@@ -64,7 +64,7 @@ class SubSynthTest {
         val all = render(synth, 0.3, 40f, 0.3f, true) + render(synth, 0.3, 55f, 0.3f, true)
         var maxStep = 0f
         for (i in 1 until all.size / 2) maxStep = maxOf(maxStep, abs(all[2 * i] - all[2 * (i - 1)]))
-        // The composite waveform's own slope at 55 Hz with the harmonics is ~0.0056/sample; jumps are ~0.1.
+        // The composite waveform's own slope at 55 Hz with the harmonics is ~0.0073/sample; jumps are ~0.1.
         assertTrue("step $maxStep", maxStep < 0.008f)
     }
 }

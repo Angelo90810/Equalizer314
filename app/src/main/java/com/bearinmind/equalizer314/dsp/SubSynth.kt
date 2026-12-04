@@ -13,7 +13,7 @@ import kotlin.math.tanh
 class SubSynth(private val fs: Int) {
 
     companion object {
-        const val CEILING = 0.6
+        const val CEILING = 0.85
 
         // Tuned for intra-auricular phones, per generated frequency: below ~55 Hz the driver can't reproduce the
         // fundamental, so the harmonics carry the sensation (the ear rebuilds the low note from them); at 60-120 Hz
@@ -21,10 +21,10 @@ class SubSynth(private val fs: Int) {
         fun mix(hz: Double): FloatArray {
             val w = ((hz - 30.0) / 25.0).coerceIn(0.0, 1.0) // 0 = deep sub (26-55 Hz), 1 = note range (55+)
             return floatArrayOf(
-                (0.25f + 0.75f * w.toFloat()),   // fundamental
-                (1.00f - 0.60f * w.toFloat()),   // 2nd (the note itself)
-                (0.55f - 0.30f * w.toFloat()),   // 3rd
-                (0.30f - 0.18f * w.toFloat()),   // 4th
+                (0.45f + 0.55f * w.toFloat()),   // fundamental (heavier deep range - more felt bass)
+                (1.00f - 0.55f * w.toFloat()),   // 2nd (the note itself)
+                (0.60f - 0.30f * w.toFloat()),   // 3rd
+                (0.30f - 0.15f * w.toFloat()),   // 4th
             )
         }
         const val HOLD_S = 0.15
