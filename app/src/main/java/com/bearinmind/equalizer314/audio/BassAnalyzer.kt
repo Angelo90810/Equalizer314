@@ -115,6 +115,7 @@ object BassAnalyzer {
     }
 
     private fun analyze(waveform: ByteArray, fs: Int) {
+        android.util.Log.d(TAG, "frame fs=$fs")
         val n = waveform.size
         if (n < 64 || fs <= 0) return
         lastCaptureMs = android.os.SystemClock.uptimeMillis()

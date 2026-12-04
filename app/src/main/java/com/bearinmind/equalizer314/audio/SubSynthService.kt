@@ -78,6 +78,7 @@ class SubSynthService : Service() {
             .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000).coerceIn(44100, 48000)
         val synth = SubSynth(fs)
         BassAnalyzer.onNote = { hz, amp ->
+            Log.d(TAG, "note=%.1fHz amp=%.4f accepted=%s liveNote=%s sub=%.1f".format(hz, amp, hz>0f && Epicenter.accepts(Epicenter.settings, hz), Epicenter.liveNoteHz, if (hz>0f) Epicenter.subHz(hz) else 0f))
             val s = Epicenter.settings
             if (hz > 0f && Epicenter.accepts(s, hz)) {
                 val sub = Epicenter.subHz(hz)
