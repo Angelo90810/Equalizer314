@@ -39,6 +39,7 @@ class SubSynthService : Service() {
     @Volatile private var envAmp = 0f
     private var lastCallbackMs = 0L
     private var envFallMs = 1500.0
+    private var noNoteMs = 0L
 
 
     companion object {
@@ -162,6 +163,11 @@ class SubSynthService : Service() {
             // slow fall between them.
             envAmp = if (amp > envAmp) envAmp + (amp - envAmp) * (1 - kotlin.math.exp(-dtMs / 60.0)).toFloat()
                      else envAmp * kotlin.math.exp(-dtMs / envFallMs).toFloat()
+            // When the fit has NO note at all for ~0.8 s the music is paused (or genuinely silent): kill the
+            // envelope HARD. Without this the volume compensation keeps inflating the residual forever and the
+            // sub drones on after the pause (a tiny env x a big compensation factor never reaches zero).
+            noNoteMs = if (amp <= 0f) noNoteMs + dtMs else 0L
+            if (noNoteMs > 800L) envAmp = 0f
             if (lastNoteHz > 0f || !s.auto) {
                 val note = if (s.auto) lastNoteHz else 0f
                 val sub = if (s.auto) Epicenter.generationHz(s, note)
