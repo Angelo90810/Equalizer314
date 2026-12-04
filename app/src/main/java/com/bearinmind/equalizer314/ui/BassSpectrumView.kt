@@ -1,0 +1,135 @@
+package com.bearinmind.equalizer314.ui
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.util.AttributeSet
+import android.view.View
+import com.google.android.material.color.MaterialColors
+import kotlin.math.ln
+import kotlin.math.max
+
+/** Epicenter tab: live bass spectrum (20-400 Hz, log axis) as a smooth filled curve, with the SWEEP marker. */
+class BassSpectrumView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+
+    private val fMin = 20f
+    private val fMax = 400f
+    private val dbTop = -6f
+    private val dbBottom = -66f
+
+    private var freqs = FloatArray(0)
+    private var smoothed = FloatArray(0)
+
+    /** SWEEP marker (Hz); 0 hides it. */
+    var markerHz = 55f
+        set(v) { field = v; invalidate() }
+
+    private val density = resources.displayMetrics.density
+    private val primary = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary, 0xFFE0A030.toInt())
+    private val onVariant = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF888888.toInt())
+    private val outline = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, 0xFF444444.toInt())
+
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = outline; strokeWidth = density; alpha = 120 }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = onVariant; textSize = 10 * density; textAlign = Paint.Align.CENTER
+    }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primary; style = Paint.Style.STROKE; strokeWidth = 2f * density
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = primary; strokeWidth = 1.5f * density; alpha = 200 }
+    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = primary; alpha = 70 }
+    private val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primary; textSize = 11 * density; textAlign = Paint.Align.CENTER; isFakeBoldText = true
+    }
+    private val curve = Path()
+    private val fill = Path()
+    private val pill = RectF()
+
+    /** New frame from BassAnalyzer: [db] at [f] (same length). Rises fast, falls slowly, like the reference. */
+    fun push(f: FloatArray, db: FloatArray) {
+        if (freqs.size != f.size) { freqs = f.copyOf(); smoothed = FloatArray(f.size) { dbBottom } }
+        for (i in db.indices) {
+            val v = db[i].coerceIn(dbBottom, dbTop)
+            smoothed[i] = if (v > smoothed[i]) smoothed[i] + 0.6f * (v - smoothed[i]) else max(v, smoothed[i] - 1.2f)
+        }
+        invalidate()
+    }
+
+    private fun x(f: Float, w: Float) = (ln(f / fMin) / ln(fMax / fMin)) * w
+    private fun y(db: Float, top: Float, h: Float) = top + (dbTop - db.coerceIn(dbBottom, dbTop)) / (dbTop - dbBottom) * h
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val labelH = 18 * density
+        val top = 26 * density
+        val h = height - top - labelH
+        if (w <= 0f || h <= 0f) return
+        for (f in floatArrayOf(45f, 100f, 225f)) {
+            val xx = x(f, w)
+            canvas.drawLine(xx, top, xx, top + h, gridPaint)
+            canvas.drawText(f.toInt().toString(), xx, top + h + 14 * density, labelPaint)
+        }
+        if (freqs.isNotEmpty()) {
+            // Catmull-Rom through the points for the smooth look.
+            curve.reset(); fill.reset()
+            val pts = freqs.indices.map { x(freqs[it], w) to y(smoothed[it], top, h) }
+            curve.moveTo(pts[0].first, pts[0].second)
+            for (i in 0 until pts.size - 1) {
+                val p0 = pts[max(i - 1, 0)]; val p1 = pts[i]; val p2 = pts[i + 1]; val p3 = pts[minOf(i + 2, pts.size - 1)]
+                curve.cubicTo(
+                    p1.first + (p2.first - p0.first) / 6f, p1.second + (p2.second - p0.second) / 6f,
+                    p2.first - (p3.first - p1.first) / 6f, p2.second - (p3.second - p1.second) / 6f,
+                    p2.first, p2.second,
+                )
+            }
+            fill.addPath(curve)
+            fill.lineTo(pts.last().first, top + h)
+            fill.lineTo(pts[0].first, top + h)
+            fill.close()
+            fillPaint.shader = LinearGradient(0f, top, 0f, top + h, (primary and 0x00FFFFFF) or 0x80000000.toInt(),
+                primary and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            canvas.drawPath(fill, fillPaint)
+            canvas.drawPath(curve, strokePaint)
+        }
+        if (markerHz > 0f) {
+            val mx = x(markerHz.coerceIn(fMin, fMax), w)
+            canvas.drawLine(mx, top - 4 * density, mx, top + h, markerPaint)
+            val label = "${Math.round(markerHz)} Hz"
+            val tw = pillText.measureText(label) + 12 * density
+            val left = (mx - tw / 2).coerceIn(0f, w - tw)
+            pill.set(left, 2 * density, left + tw, 22 * density)
+            canvas.drawRoundRect(pill, 6 * density, 6 * density, pillPaint)
+            canvas.drawText(label, left + tw / 2, 16 * density, pillText)
+        }
+    }
+}
+
+/** Segmented limiter gain-reduction bar (estimated, as on the Limiter tab): lit segments = dB reduced, 0..12 dB. */
+class LimiterGrBarView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+    private val segments = 24
+    private val maxDb = 12f
+    var grDb = 0f
+        set(v) { field = v; invalidate() }
+    private val density = resources.displayMetrics.density
+    private val primary = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary, 0xFFE0A030.toInt())
+    private val outline = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, 0xFF444444.toInt())
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = outline }
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = primary }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0f) return
+        val gap = 2 * density
+        val segW = (w - gap * (segments - 1)) / segments
+        val lit = Math.round((grDb.coerceIn(0f, maxDb) / maxDb) * segments)
+        for (i in 0 until segments) {
+            val l = i * (segW + gap)
+            canvas.drawRoundRect(l, 0f, l + segW, h, density, density, if (i < lit) on else off)
+        }
+    }
+}

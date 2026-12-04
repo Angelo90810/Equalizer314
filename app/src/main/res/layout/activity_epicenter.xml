@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Epicenter tab: bass enhancer on the DynamicsProcessing stages (dsp/Epicenter), laid out like the Limiter tab. -->
+<!-- Epicenter tab: bass restorer on the DynamicsProcessing stages (dsp/Epicenter), laid out after the reference app
+     the user picked (live bass spectrum, limiter GR, restorer card with AUTO / SWEEP / WIDE / LEVEL). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/epicenterRoot"
@@ -54,66 +55,19 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingBottom="8dp"
+                android:visibility="gone"
                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                 android:textColor="?attr/colorPrimary" />
 
-            <!-- History (70%) + level now (30%), like the Limiter's waveform + ceiling cards -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="4dp">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="0dp"
-                    android:layout_height="220dp"
-                    android:layout_weight="0.7"
-                    android:layout_marginEnd="6dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-                    <com.bearinmind.equalizer314.ui.EpicenterMeterView
-                        android:id="@+id/epicMeter"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="0dp"
-                    android:layout_height="220dp"
-                    android:layout_weight="0.3"
-                    android:layout_marginStart="6dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-                    <com.bearinmind.equalizer314.ui.EpicenterLevelView
-                        android:id="@+id/epicLevel"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingBottom="12dp"
-                android:text="@string/epic_meter_legend"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <!-- All controls in one card (Limiter style) -->
+            <!-- Live FFT spectrum -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="0dp">
+                app:strokeWidth="1dp"
+                app:strokeColor="?attr/colorOutlineVariant">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -121,105 +75,221 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="4dp">
-                        <com.bearinmind.equalizer314.ui.WordFitTextView android:layout_width="96dp" android:layout_height="wrap_content"
-                            android:text="@string/epic_intensity_pct" android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/epic_live_spectrum"
+                            android:letterSpacing="0.12"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                             android:textColor="?attr/colorOnSurfaceVariant" />
-                        <com.google.android.material.slider.Slider android:id="@+id/epicIntensitySlider"
-                            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                            android:valueFrom="0" android:valueTo="100" android:stepSize="1" android:value="50" app:labelBehavior="gone" />
-                        <com.google.android.material.textfield.TextInputLayout android:layout_width="64dp"
-                            android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                            app:boxCornerRadiusTopStart="8dp" app:boxCornerRadiusTopEnd="8dp"
-                            app:boxCornerRadiusBottomStart="8dp" app:boxCornerRadiusBottomEnd="8dp"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/epicIntensityText"
-                                android:layout_width="match_parent" android:layout_height="wrap_content"
-                                android:inputType="numberDecimal" android:textSize="12sp"
-                                android:gravity="center" android:imeOptions="actionDone" />
-                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:id="@+id/epicSampleRate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="4dp">
-                        <com.bearinmind.equalizer314.ui.WordFitTextView android:layout_width="96dp" android:layout_height="wrap_content"
-                            android:text="@string/epic_sweep_hz" android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
-                        <com.google.android.material.slider.Slider android:id="@+id/epicSweepSlider"
-                            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                            android:valueFrom="27" android:valueTo="63" android:stepSize="1" android:value="40" app:labelBehavior="gone" />
-                        <com.google.android.material.textfield.TextInputLayout android:layout_width="64dp"
-                            android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                            app:boxCornerRadiusTopStart="8dp" app:boxCornerRadiusTopEnd="8dp"
-                            app:boxCornerRadiusBottomStart="8dp" app:boxCornerRadiusBottomEnd="8dp"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/epicSweepText"
-                                android:layout_width="match_parent" android:layout_height="wrap_content"
-                                android:inputType="numberDecimal" android:textSize="12sp"
-                                android:gravity="center" android:imeOptions="actionDone" />
-                        </com.google.android.material.textfield.TextInputLayout>
+                    <com.bearinmind.equalizer314.ui.BassSpectrumView
+                        android:id="@+id/epicSpectrum"
+                        android:layout_width="match_parent"
+                        android:layout_height="200dp"
+                        android:layout_marginTop="4dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Limiter GR -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="14dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/epic_limiter_gr"
+                    android:letterSpacing="0.12"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <com.bearinmind.equalizer314.ui.LimiterGrBarView
+                    android:id="@+id/epicGrBar"
+                    android:layout_width="0dp"
+                    android:layout_height="12dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp" />
+
+                <TextView
+                    android:id="@+id/epicGrValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <!-- Restorer card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="1dp"
+                app:strokeColor="?attr/colorOutlineVariant">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/epic_restorer"
+                            android:letterSpacing="0.08"
+                            android:textStyle="bold"
+                            android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/epicAutoButton"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="@string/epic_auto"
+                            app:cornerRadius="18dp" />
                     </LinearLayout>
 
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="4dp">
-                        <com.bearinmind.equalizer314.ui.WordFitTextView android:layout_width="96dp" android:layout_height="wrap_content"
-                            android:text="@string/epic_width_hz" android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/epicSweepSliderLabel"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/epic_sweep"
+                            android:letterSpacing="0.1"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                             android:textColor="?attr/colorOnSurfaceVariant" />
-                        <com.google.android.material.slider.Slider android:id="@+id/epicWidthSlider"
-                            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                            android:valueFrom="30" android:valueTo="250" android:stepSize="10" android:value="250" app:labelBehavior="gone" />
-                        <com.google.android.material.textfield.TextInputLayout android:layout_width="64dp"
-                            android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                            app:boxCornerRadiusTopStart="8dp" app:boxCornerRadiusTopEnd="8dp"
-                            app:boxCornerRadiusBottomStart="8dp" app:boxCornerRadiusBottomEnd="8dp"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/epicWidthText"
-                                android:layout_width="match_parent" android:layout_height="wrap_content"
-                                android:inputType="numberDecimal" android:textSize="12sp"
-                                android:gravity="center" android:imeOptions="actionDone" />
-                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:id="@+id/epicSweepValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="4dp">
-                        <com.bearinmind.equalizer314.ui.WordFitTextView android:layout_width="96dp" android:layout_height="wrap_content"
-                            android:text="@string/epic_output_v" android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/epicSweepSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="40"
+                        android:valueTo="120"
+                        android:stepSize="1"
+                        android:value="55"
+                        app:labelBehavior="gone" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/epicWideSliderLabel"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/epic_wide"
+                            android:letterSpacing="0.1"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                             android:textColor="?attr/colorOnSurfaceVariant" />
-                        <com.google.android.material.slider.Slider android:id="@+id/epicOutputSlider"
-                            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                            android:valueFrom="0" android:valueTo="3" android:stepSize="1" android:value="1" app:labelBehavior="gone" />
-                        <com.google.android.material.textfield.TextInputLayout android:layout_width="64dp"
-                            android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                            app:boxCornerRadiusTopStart="8dp" app:boxCornerRadiusTopEnd="8dp"
-                            app:boxCornerRadiusBottomStart="8dp" app:boxCornerRadiusBottomEnd="8dp"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/epicOutputText"
-                                android:layout_width="match_parent" android:layout_height="wrap_content"
-                                android:inputType="numberDecimal" android:textSize="12sp"
-                                android:gravity="center" android:imeOptions="actionDone" />
-                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:id="@+id/epicWideValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="4dp">
-                        <com.bearinmind.equalizer314.ui.WordFitTextView android:layout_width="96dp" android:layout_height="wrap_content"
-                            android:text="@string/epic_pfm_hz" android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/epicWideSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0"
+                        android:valueTo="100"
+                        android:stepSize="1"
+                        android:value="35"
+                        app:labelBehavior="gone" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/epicLevelSliderLabel"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/epic_level"
+                            android:letterSpacing="0.1"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                             android:textColor="?attr/colorOnSurfaceVariant" />
-                        <com.google.android.material.slider.Slider android:id="@+id/epicPfmSlider"
-                            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                            android:valueFrom="0" android:valueTo="5" android:stepSize="1" android:value="2" app:labelBehavior="gone" />
-                        <com.google.android.material.textfield.TextInputLayout android:layout_width="64dp"
-                            android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                            app:boxCornerRadiusTopStart="8dp" app:boxCornerRadiusTopEnd="8dp"
-                            app:boxCornerRadiusBottomStart="8dp" app:boxCornerRadiusBottomEnd="8dp"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/epicPfmText"
-                                android:layout_width="match_parent" android:layout_height="wrap_content"
-                                android:inputType="numberDecimal" android:textSize="12sp"
-                                android:gravity="center" android:imeOptions="actionDone" />
-                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:id="@+id/epicLevelValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/epicLevelSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0"
+                        android:valueTo="100"
+                        android:stepSize="1"
+                        android:value="60"
+                        app:labelBehavior="gone" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

@@ -477,14 +477,19 @@
     <string name="output_session_compatibility">Audio output compatibility</string>
     <string name="output_session_compatibility_description">Use app audio sessions when system-wide processing does not reach your output. System-wide applies the current settings to all detected media sessions; Session-based keeps app presets. Requires session detection. New sessions may take a moment to attach.</string>
     <string name="epic_title">Epicenter</string>
-    <string name="epic_desc">Bass enhancer after AudioControl\'s Epicenter, built on the same engine as the EQ, compressor and limiter: Para-Bass (Sweep/Width) and the PFM subsonic filter shape the low end, and a bass band lifts quiet bass and holds loud bass under the Bass Output ceiling. It enhances the bass in the track; it can\'t rebuild bass that mastering removed.</string>
-    <string name="epic_intensity_pct">Intensity (%)</string>
-    <string name="epic_sweep_hz">Sweep (Hz)</string>
-    <string name="epic_width_hz">Width (Hz)</string>
-    <string name="epic_output_v">Bass Output (V)</string>
-    <string name="epic_pfm_hz">PFM subsonic (Hz)</string>
-    <string name="epic_meter_legend">Output, estimated: outline = full band, filled = bass below 120 Hz, dashed = Bass Output ceiling</string>
+    <string name="epic_live_spectrum">LIVE FFT SPECTRUM</string>
+    <string name="epic_limiter_gr">LIMITER GR</string>
+    <string name="epic_restorer">BASS RESTORER</string>
+    <string name="epic_auto">AUTO</string>
+    <string name="epic_sweep">SWEEP</string>
+    <string name="epic_wide">WIDE</string>
+    <string name="epic_level">LEVEL</string>
+    <string name="epic_hz">%1$d Hz</string>
+    <string name="epic_pct">%1$d%%</string>
+    <string name="epic_khz">%1$s kHz</string>
+    <string name="epic_desc">SWEEP picks the bass note and the boost lands an octave below it; WIDE sets how wide that boost is and LEVEL how strong. Everything under 125 Hz is lifted with a firm edge and follows the beat. AUTO makes SWEEP follow the strongest bass note. Runs on the same engine as the EQ, compressor and limiter, so it lifts the bass that\'s in the track: it can\'t create bass that isn\'t there.</string>
     <string name="epic_status_power_off">The EQ engine is off: turn on the power button for the Epicenter to work</string>
-    <string name="epic_status_compressor">The compressor is on: it owns the bass band, so Bass Output and the bass lift pause (Para-Bass and PFM keep working)</string>
-    <string name="epic_note">Turn down EQ bass boosts first: the Epicenter adds bass on top of them. Turning it on or off may cause a short audio gap once.</string>
+    <string name="epic_status_compressor">The compressor is on: it owns the bass band, so the beat-following dynamics pause (the boost keeps working)</string>
+    <string name="epic_status_no_meter">The spectrum and AUTO need the audio recording permission (same as the Limiter meter)</string>
+    <string name="epic_note">Turn down EQ bass boosts first: the Epicenter adds bass on top of them. The spectrum and limiter meter are estimates, as on the Limiter tab.</string>
 </resources>

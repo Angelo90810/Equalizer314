@@ -1,0 +1,138 @@
+package com.bearinmind.equalizer314.audio
+
+import android.media.audiofx.Visualizer
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.bearinmind.equalizer314.dsp.BassPitch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * Session-0 Visualizer shared by the Epicenter tab (spectrum, limiter meter) and AUTO (note tracking in the DP
+ * manager): opened while anyone holds it, released when the last owner lets go. Needs RECORD_AUDIO, like the
+ * spectrum and the Limiter tab's meter; without it [running] stays false and nothing is measured.
+ */
+object BassAnalyzer {
+    private const val TAG = "BassAnalyzer"
+
+    /** Display grid: 64 log-spaced points from 20 to 400 Hz. */
+    val FREQS = FloatArray(64) { 20f * 20f.pow(it / 63f) }
+
+    @Volatile var spectrumDb = FloatArray(FREQS.size) { -90f }
+        private set
+    @Volatile var peakDb = -80f
+        private set
+    /** Median of the recent note estimates (Hz); 0 while silent or before enough estimates. */
+    @Volatile var trackedHz = 0f
+        private set
+    @Volatile var running = false
+        private set
+    @Volatile var sampleRateHz = 48000
+        private set
+
+    private val owners = HashSet<String>()
+    private var visualizer: Visualizer? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val pitch = BassPitch()
+    private val history = FloatArray(15)
+    private var historyCount = 0
+    private var historyIdx = 0
+    private var samples = FloatArray(0)
+    private var window = FloatArray(0)
+
+    /** Below this fitted amplitude the window counts as silence for tracking. */
+    private const val MIN_NOTE_AMP = 0.02f
+
+    fun start(owner: String) = main.post {
+        owners.add(owner)
+        if (visualizer == null) open()
+    }
+
+    fun stop(owner: String) = main.post {
+        owners.remove(owner)
+        if (owners.isEmpty()) close()
+    }
+
+    private fun open() {
+        try {
+            visualizer = Visualizer(0).apply {
+                captureSize = Visualizer.getCaptureSizeRange()[1]
+                scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
+                setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCapture(v: Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+                        if (waveform != null) analyze(waveform, samplingRate / 1000)
+                    }
+                    override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, samplingRate: Int) {}
+                }, Visualizer.getMaxCaptureRate(), true, false)
+                enabled = true
+            }
+            running = true
+        } catch (e: Throwable) {
+            Log.w(TAG, "Visualizer unavailable (RECORD_AUDIO?)", e)
+            visualizer = null
+            running = false
+        }
+    }
+
+    private fun close() {
+        try { visualizer?.enabled = false; visualizer?.release() } catch (_: Throwable) {}
+        visualizer = null
+        running = false
+        peakDb = -80f
+        trackedHz = 0f
+        historyCount = 0
+        spectrumDb = FloatArray(FREQS.size) { -90f }
+    }
+
+    private fun analyze(waveform: ByteArray, fs: Int) {
+        val n = waveform.size
+        if (n < 64 || fs <= 0) return
+        sampleRateHz = fs
+        if (samples.size != n) {
+            samples = FloatArray(n)
+            window = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
+        }
+        var peak = 0f
+        for (i in 0 until n) {
+            val v = ((waveform[i].toInt() and 0xFF) - 128) / 128f
+            samples[i] = v
+            val a = kotlin.math.abs(v)
+            if (a > peak) peak = a
+        }
+        peakDb = if (peak > 1e-4f) 20f * log10(peak) else -80f
+
+        // Display spectrum: Hann-windowed DTFT at the grid points (Goertzel).
+        var wSum = 0f
+        for (w in window) wSum += w
+        val spec = FloatArray(FREQS.size)
+        for (k in FREQS.indices) {
+            val coeff = 2 * cos(2 * PI * FREQS[k] / fs)
+            var s1 = 0.0; var s2 = 0.0
+            for (i in 0 until n) {
+                val s0 = samples[i] * window[i] + coeff * s1 - s2
+                s2 = s1; s1 = s0
+            }
+            val power = s1 * s1 + s2 * s2 - coeff * s1 * s2
+            val amp = 2 * sqrt(power.coerceAtLeast(0.0)) / wSum
+            spec[k] = if (amp > 1e-5) (20 * log10(amp)).toFloat() else -90f
+        }
+        spectrumDb = spec
+
+        // Note tracking: median of the last estimates, so the 21 ms windows' scatter doesn't move SWEEP.
+        val (hz, amp) = pitch.estimate(samples, fs)
+        if (amp >= MIN_NOTE_AMP && hz > 0f) {
+            history[historyIdx] = hz
+            historyIdx = (historyIdx + 1) % history.size
+            if (historyCount < history.size) historyCount++
+            if (historyCount >= 5) {
+                val recent = history.copyOf(historyCount)
+                recent.sort()
+                trackedHz = recent[historyCount / 2]
+            }
+        }
+    }
+}

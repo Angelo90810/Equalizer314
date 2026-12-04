@@ -1,5 +1,6 @@
 package com.bearinmind.equalizer314.dsp
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,40 +9,53 @@ class EpicenterTest {
 
     private val on = Epicenter.Settings(enabled = true)
 
+    @After
+    fun reset() { Epicenter.autoSweepHz = 0f }
+
     @Test
     fun offAddsNothing() {
         for (f in floatArrayOf(10f, 40f, 100f, 1000f)) assertEquals(0f, Epicenter.eqGainDb(Epicenter.Settings(), f), 0f)
     }
 
     @Test
-    fun paraBassPeaksAtSweepScaledByIntensity() {
-        // Factory: 40 Hz, half intensity → +6 dB bell (minus a hair of PFM skirt at 40 Hz).
-        val atSweep = Epicenter.eqGainDb(on.copy(pfmHz = 25f), 40f)
-        assertEquals(6f, atSweep, 0.6f)
-        val full = Epicenter.eqGainDb(on.copy(intensity = 1f, pfmHz = 25f, sweepHz = 63f), 63f)
-        assertEquals(Epicenter.MAX_EQ_GAIN_DB, full, 1f)
-        assertTrue(Epicenter.eqGainDb(on, 1000f) < 0.5f)
+    fun boostPeaksAnOctaveBelowSweep() {
+        val s = on.copy(sweepHz = 80f, levelPct = 100f, widePct = 0f)
+        val atTarget = Epicenter.eqGainDb(s, 40f)
+        val atSweep = Epicenter.eqGainDb(s, 80f)
+        // Bell (+10) + shelf (~+10) at the octave below; the sweep itself only gets the shelf plus the bell's skirt.
+        assertEquals(20f, atTarget, 1.5f)
+        assertTrue("target $atTarget > sweep $atSweep", atTarget > atSweep + 3f)
     }
 
     @Test
-    fun widthNarrowsTheBoost() {
-        val wide = Epicenter.eqGainDb(on.copy(widthHz = 250f), 120f)
-        val narrow = Epicenter.eqGainDb(on.copy(widthHz = 30f), 120f)
+    fun shelfHasAFirmEdgeAt125Hz() {
+        val s = on.copy(levelPct = 100f, sweepHz = 120f)
+        val below = Epicenter.eqGainDb(s, 100f)
+        val above = Epicenter.eqGainDb(s, 200f)
+        assertTrue("100 Hz $below", below > 8f)
+        assertTrue("200 Hz $above", above < 1f)
+        assertTrue(Epicenter.eqGainDb(s, 1000f) < 0.05f)
+    }
+
+    @Test
+    fun wideWidensTheBell() {
+        val narrow = Epicenter.eqGainDb(on.copy(widePct = 0f, sweepHz = 60f), 60f)
+        val wide = Epicenter.eqGainDb(on.copy(widePct = 100f, sweepHz = 60f), 60f)
         assertTrue("wide $wide > narrow $narrow", wide > narrow + 1f)
     }
 
     @Test
-    fun pfmCutsBelowItsFrequency() {
-        val s = on.copy(intensity = 0f, pfmHz = 33f)
-        assertEquals(-3f, Epicenter.eqGainDb(s, 33f), 0.2f)
-        assertTrue(Epicenter.eqGainDb(s, 15f) < -24f)
-        assertEquals(0f, Epicenter.eqGainDb(s, 200f), 0.1f)
+    fun levelScalesAndSubsonicProtects() {
+        assertEquals(0f, Epicenter.eqGainDb(on.copy(levelPct = 0f), 60f), 0.05f)
+        assertTrue(Epicenter.eqGainDb(on.copy(levelPct = 100f), 10f) < -20f)
     }
 
     @Test
-    fun bassOutputAndLiftFollowTheControls() {
-        assertEquals(-12f, Epicenter.thresholdDb(on.copy(outputLevel = 0)), 0f)
-        assertEquals(0f, Epicenter.thresholdDb(on.copy(outputLevel = 3)), 0f)
-        assertEquals(3f, Epicenter.liftDb(on), 0.01f)
+    fun autoUsesTheTrackedNote() {
+        val s = on.copy(auto = true, sweepHz = 55f)
+        assertEquals(55f, Epicenter.effectiveSweep(s), 0f)
+        Epicenter.autoSweepHz = 95f
+        assertEquals(95f, Epicenter.effectiveSweep(s), 0f)
+        assertEquals(55f, Epicenter.effectiveSweep(s.copy(auto = false)), 0f)
     }
 }

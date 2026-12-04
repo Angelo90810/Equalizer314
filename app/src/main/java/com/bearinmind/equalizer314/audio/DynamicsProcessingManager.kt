@@ -77,8 +77,8 @@ class DynamicsProcessingManager {
             val s = Epicenter.settings
             if (!s.enabled || count < 2) { writePassthroughBands(dp, count); return }
             val bass = DynamicsProcessing.MbcBand(
-                true, Epicenter.MBC_CUTOFF_HZ, Epicenter.MBC_ATTACK_MS, Epicenter.MBC_RELEASE_MS, Epicenter.MBC_RATIO,
-                Epicenter.thresholdDb(s), Epicenter.MBC_KNEE_DB, -125f, 1f, Epicenter.liftDb(s), 0f,
+                true, Epicenter.SHELF_EDGE_HZ, Epicenter.MBC_ATTACK_MS, Epicenter.MBC_RELEASE_MS, Epicenter.MBC_RATIO,
+                Epicenter.MBC_THRESHOLD_DB, Epicenter.MBC_KNEE_DB, Epicenter.MBC_GATE_DB, Epicenter.MBC_EXPANDER_RATIO, 0f, 0f,
             )
             dp.setMbcBandByChannelIndex(0, 0, bass)
             dp.setMbcBandByChannelIndex(1, 0, bass)
@@ -90,11 +90,12 @@ class DynamicsProcessingManager {
         fun addEpicenterCurve(cutoffs: FloatArray, gains: FloatArray, share: Float) {
             val s = Epicenter.settings
             if (!s.enabled) return
+            val sweep = Epicenter.effectiveSweep(s)
             for (i in cutoffs.indices) {
                 val hi = cutoffs[i]
                 val lo = if (i == 0) hi / 2f else cutoffs[i - 1]
                 if (lo > 1000f) break
-                gains[i] += share * Epicenter.eqGainDb(s, kotlin.math.sqrt(lo * hi))
+                gains[i] += share * Epicenter.eqGainDb(s, kotlin.math.sqrt(lo * hi), sweep)
             }
         }
     }
@@ -264,6 +265,7 @@ class DynamicsProcessingManager {
             currentBandCount = bandCount
             liveMbcBandCount = mbcStageBandCount
             isActive = true
+            syncEpicenterAuto()
             Log.d(TAG, "DynamicsProcessing started with $bandCount bands (interleave=$useInterleave)")
             // Diagnostic readback: engine-accepted vs requested (catches OEM clamping).
             try {
@@ -770,9 +772,47 @@ class DynamicsProcessingManager {
         dynamicsProcessing?.enabled = enabled
     }
 
+    // ---- Epicenter AUTO: SWEEP follows BassAnalyzer's tracked note while the effect runs ----
+    private var autoRunning = false
+    private val autoTick = object : Runnable {
+        override fun run() {
+            if (!autoWanted()) { stopAuto(); return }
+            val t = com.bearinmind.equalizer314.audio.BassAnalyzer.trackedHz
+            // Rewrite only on a real move (≥ 3 Hz) and at most every 500 ms - band-write storms stutter some HALs (#61).
+            if (t > 0f && kotlin.math.abs(t - Epicenter.autoSweepHz) >= 3f) {
+                Epicenter.autoSweepHz = t
+                val dp = dynamicsProcessing
+                val eq = lastEq
+                if (dp != null && eq != null) applyParametricResponse(dp, eq, lastRightEq ?: eq)
+            }
+            mainHandler.postDelayed(this, 500)
+        }
+    }
+
+    private fun autoWanted() = isActive && Epicenter.settings.enabled && Epicenter.settings.auto
+
+    /** Starts or stops AUTO tracking to match the effect and the Epicenter settings. */
+    fun syncEpicenterAuto() = mainHandler.post {
+        if (autoWanted()) {
+            if (!autoRunning) {
+                autoRunning = true
+                com.bearinmind.equalizer314.audio.BassAnalyzer.start("epicenter-auto")
+                mainHandler.post(autoTick)
+            }
+        } else stopAuto()
+    }
+
+    private fun stopAuto() {
+        if (!autoRunning) return
+        autoRunning = false
+        mainHandler.removeCallbacks(autoTick)
+        com.bearinmind.equalizer314.audio.BassAnalyzer.stop("epicenter-auto")
+    }
+
     /** Epicenter settings changed: rewrite the curve and, with the compressor off, the MBC bass band (live, no rebuild
      *  unless the stage has a single band). */
     fun applyEpicenter() {
+        syncEpicenterAuto()
         val dp = dynamicsProcessing ?: return
         if (!isActive) return
         if (!mbcEnabled) {
@@ -825,6 +865,7 @@ class DynamicsProcessingManager {
         currentBandCount = 0
         liveMbcBandCount = 0
         isActive = false
+        syncEpicenterAuto()
         Log.d(TAG, "DynamicsProcessing stopped")
     }
 }

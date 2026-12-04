@@ -284,26 +284,24 @@ class EqPreferencesManager(context: Context) {
     fun getHrirInfo(name: String): String? = prefs.getString("vsHrirInfo_$name", null)
     fun saveHrirInfo(name: String, info: String?) { prefs.edit().putString("vsHrirInfo_$name", info).apply() }
 
-    // Epicenter bass enhancer (DynamicsProcessing Pre-EQ + MBC bass band); defaults are the Epicenter's factory settings.
+    // Epicenter bass restorer (DynamicsProcessing Pre-EQ + MBC bass band); defaults from the reference app's screen.
     fun getEpicenter(): com.bearinmind.equalizer314.dsp.Epicenter.Settings {
         val d = com.bearinmind.equalizer314.dsp.Epicenter.Settings()
         return com.bearinmind.equalizer314.dsp.Epicenter.Settings(
             enabled = prefs.getBoolean("epicEnabled", d.enabled),
-            intensity = prefs.getFloat("epicIntensity", d.intensity),
-            sweepHz = prefs.getFloat("epicSweep", d.sweepHz),
-            widthHz = prefs.getFloat("epicWidth", d.widthHz),
-            outputLevel = prefs.getInt("epicOutput", d.outputLevel),
-            pfmHz = prefs.getFloat("epicPfm", d.pfmHz),
+            auto = prefs.getBoolean("epicAuto", d.auto),
+            sweepHz = prefs.getFloat("epicSweepHz", d.sweepHz),
+            widePct = prefs.getFloat("epicWidePct", d.widePct),
+            levelPct = prefs.getFloat("epicLevelPct", d.levelPct),
         )
     }
     fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {
         prefs.edit()
             .putBoolean("epicEnabled", s.enabled)
-            .putFloat("epicIntensity", s.intensity)
-            .putFloat("epicSweep", s.sweepHz)
-            .putFloat("epicWidth", s.widthHz)
-            .putInt("epicOutput", s.outputLevel)
-            .putFloat("epicPfm", s.pfmHz)
+            .putBoolean("epicAuto", s.auto)
+            .putFloat("epicSweepHz", s.sweepHz)
+            .putFloat("epicWidePct", s.widePct)
+            .putFloat("epicLevelPct", s.levelPct)
             .apply()
     }
 

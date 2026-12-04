@@ -6,75 +6,81 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 /**
- * Epicenter-style bass enhancer built from DynamicsProcessing stages only (no audio capture), after AudioControl's
- * Epicenter controls (Concert Series manual):
- *  - Para-Bass (Sweep 27-63 Hz, Width 30-250 Hz): a wide bell on the Pre-EQ stage, its gain set by Intensity;
- *  - PFM subsonic filter (25-45 Hz): a 4th-order Butterworth high-pass shape on the same Pre-EQ stage;
- *  - the bass band of the MBC stage (below [MBC_CUTOFF_HZ]) lifts the bass with its pre-gain and holds it under the
- *    Bass Output ceiling with its compressor - quiet bass comes up, loud bass is restrained.
- * DynamicsProcessing has no stage that can synthesise new frequencies, so this enhances the bass that is in the
- * track; it can't rebuild a fundamental that mastering removed (the hardware Epicenter's sub-harmonic synthesis).
+ * Epicenter-style bass restorer built from DynamicsProcessing stages only (no audio capture), voiced after the
+ * DSP Sub-Harmonic Synthesizer app the user picked as reference (its output, measured from a recording: the energy
+ * lands an octave below SWEEP, everything under ~125 Hz sits well above the rest with a firm edge, and the bass
+ * pumps with the beat):
+ *  - Pre-EQ: a bell an octave below SWEEP (WIDE sets its width), a steep shelf lifting everything under
+ *    [SHELF_EDGE_HZ], and a fixed subsonic high-pass protecting the speaker; LEVEL scales both boosts;
+ *  - MBC bass band (under [SHELF_EDGE_HZ], while the compressor is off): an expander drops the bass between hits
+ *    and a compressor holds the peaks, so the low end follows the beat;
+ *  - AUTO: SWEEP follows the strongest bass note (see [BassPitch]); [autoSweepHz] holds the tracked value.
+ * DynamicsProcessing can't synthesise new frequencies, so the octave-below boost lifts what's there; it can't
+ * create a sub-harmonic the track doesn't contain.
  */
 object Epicenter {
 
     data class Settings(
         val enabled: Boolean = false,
-        /** Dash knob, 0..1. */
-        val intensity: Float = 0.5f,
-        /** Para-Bass Sweep: centre of the boost, 27..63 Hz (factory 40). */
-        val sweepHz: Float = 40f,
-        /** Para-Bass Width: bandwidth of the boost, 30..250 Hz (factory "Wide"). */
-        val widthHz: Float = 250f,
-        /** Bass Output: 0 = 2.5 V, 1 = 5 V (factory), 2 = 7.5 V, 3 = 10 V. */
-        val outputLevel: Int = 1,
-        /** PFM subsonic filter, one of [PFM_STEPS] (factory 33 Hz). */
-        val pfmHz: Float = 33f,
+        /** SWEEP follows the strongest bass note. */
+        val auto: Boolean = false,
+        /** The bass note to restore below, [SWEEP_MIN]..[SWEEP_MAX] Hz. */
+        val sweepHz: Float = 55f,
+        /** Width of the octave-below boost, 0..100 %. */
+        val widePct: Float = 35f,
+        /** Amount, 0..100 %. */
+        val levelPct: Float = 60f,
     )
 
-    const val SWEEP_MIN = 27f
-    const val SWEEP_MAX = 63f
-    const val WIDTH_MIN = 30f
-    const val WIDTH_MAX = 250f
-    val PFM_STEPS = floatArrayOf(25f, 30f, 33f, 35f, 40f, 45f)
-    val OUTPUT_VOLTS = floatArrayOf(2.5f, 5f, 7.5f, 10f)
-    /** MBC bass-band ceiling per Bass Output step (dBFS): the 10 V position barely restrains. */
-    val OUTPUT_THRESHOLDS_DB = floatArrayOf(-12f, -6f, -3f, 0f)
+    const val SWEEP_MIN = 40f
+    const val SWEEP_MAX = 120f
+    /** Edge of the bass shelf and top of the MBC bass band. */
+    const val SHELF_EDGE_HZ = 125f
+    const val SHELF_MAX_DB = 10f
+    const val BELL_MAX_DB = 10f
+    /** Fixed subsonic protection (8th-order Butterworth high-pass: the boosts stack up to +20 dB right above it). */
+    const val SUBSONIC_HZ = 18f
+    /** Bell Q at WIDE 0 % / 100 % (log-interpolated). */
+    const val Q_NARROW = 3.0
+    const val Q_WIDE = 0.5
 
-    /** Para-Bass bell gain at full Intensity. */
-    const val MAX_EQ_GAIN_DB = 12f
-    /** MBC bass-band pre-gain at full Intensity. */
-    const val MAX_LIFT_DB = 6f
-    /** Upper edge of the MBC bass band (the Epicenter's restoration band tops out around here). */
-    const val MBC_CUTOFF_HZ = 120f
+    // MBC bass band: expander under the gate threshold (bass between hits drops), compressor over the threshold.
+    const val MBC_ATTACK_MS = 3f
+    const val MBC_RELEASE_MS = 120f
     const val MBC_RATIO = 4f
-    const val MBC_ATTACK_MS = 5f
-    const val MBC_RELEASE_MS = 150f
+    const val MBC_THRESHOLD_DB = -6f
     const val MBC_KNEE_DB = 6f
+    const val MBC_GATE_DB = -30f
+    const val MBC_EXPANDER_RATIO = 2f
 
     /** Shared by the UI and the DP writer (same process); loaded from prefs at app start. */
     @Volatile var settings = Settings()
 
-    private const val FS = 48000
+    /** AUTO's tracked note (Hz), 0 until the first estimate. */
+    @Volatile var autoSweepHz = 0f
 
-    /** Pre-EQ gain (dB) the Epicenter adds at [freqHz]: Para-Bass bell plus the PFM high-pass. 0 when off. */
-    fun eqGainDb(s: Settings, freqHz: Float): Float {
-        if (!s.enabled || freqHz <= 0f) return 0f
-        val sweep = s.sweepHz.coerceIn(SWEEP_MIN, SWEEP_MAX)
-        val width = s.widthHz.coerceIn(WIDTH_MIN, WIDTH_MAX)
-        val gain = MAX_EQ_GAIN_DB * s.intensity.coerceIn(0f, 1f)
-        // Width → Q on a log scale: 30 Hz = Q 2 (narrow, ~2/3 octave), 250 Hz = Q 0.5 (wide, ~2 octaves). A literal
-        // f0/bandwidth Q would be 0.16 at 40/250 Hz and lift the low mids by 3 dB at 250 Hz (mud).
-        val t = (ln(width / WIDTH_MIN) / ln(WIDTH_MAX / WIDTH_MIN)).toDouble()
-        val q = exp(ln(2.0) + t * (ln(0.5) - ln(2.0)))
-        val bell = BiquadFilter(sweep, gain, BiquadFilter.FilterType.BELL, FS, q).apply { useVicanekMethod = false }
-        val bellDb = 20f * log10(bell.getFrequencyResponse(freqHz).coerceAtLeast(1e-6f))
-        val pfm = s.pfmHz.coerceIn(PFM_STEPS.first(), PFM_STEPS.last())
-        // |H|² of an n-th order Butterworth high-pass = 1 / (1 + (fc/f)^(2n)), n = 4.
-        val pfmDb = -10f * log10(1f + (pfm / freqHz).pow(8))
-        return (bellDb + pfmDb).coerceIn(-40f, MAX_EQ_GAIN_DB)
+    /** SWEEP in effect: the tracked note under AUTO, else the slider. */
+    fun effectiveSweep(s: Settings): Float =
+        (if (s.auto && autoSweepHz > 0f) autoSweepHz else s.sweepHz).coerceIn(SWEEP_MIN, SWEEP_MAX)
+
+    fun bellQ(s: Settings): Double {
+        val t = (s.widePct.coerceIn(0f, 100f) / 100f).toDouble()
+        return exp(ln(Q_NARROW) + t * (ln(Q_WIDE) - ln(Q_NARROW)))
     }
 
-    fun liftDb(s: Settings): Float = MAX_LIFT_DB * s.intensity.coerceIn(0f, 1f)
+    private const val FS = 48000
 
-    fun thresholdDb(s: Settings): Float = OUTPUT_THRESHOLDS_DB[s.outputLevel.coerceIn(0, OUTPUT_THRESHOLDS_DB.size - 1)]
+    /** Pre-EQ gain (dB) at [freqHz] for SWEEP = [sweepHz]: octave-below bell + bass shelf + subsonic. 0 when off. */
+    fun eqGainDb(s: Settings, freqHz: Float, sweepHz: Float = effectiveSweep(s)): Float {
+        if (!s.enabled || freqHz <= 0f) return 0f
+        val level = s.levelPct.coerceIn(0f, 100f) / 100f
+        val target = sweepHz.coerceIn(SWEEP_MIN, SWEEP_MAX) / 2f
+        val bell = BiquadFilter(target, BELL_MAX_DB * level, BiquadFilter.FilterType.BELL, FS, bellQ(s))
+        val bellDb = 20f * log10(bell.getFrequencyResponse(freqHz).coerceAtLeast(1e-6f))
+        // Steep sigmoid in dB: flat under the edge, half at the edge, ~2 dB at 150 Hz.
+        val shelfDb = SHELF_MAX_DB * level / (1f + (freqHz / SHELF_EDGE_HZ).pow(8))
+        // |H|² of an 8th-order Butterworth high-pass = 1 / (1 + (fc/f)^16).
+        val subDb = -10f * log10(1f + (SUBSONIC_HZ / freqHz).pow(16))
+        return (bellDb + shelfDb + subDb).coerceIn(-40f, BELL_MAX_DB + SHELF_MAX_DB)
+    }
 }
