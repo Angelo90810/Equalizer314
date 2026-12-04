@@ -175,7 +175,14 @@ class SubSynthService : Service() {
                 // song's note is - the sub never drops below that floor while there is music to follow (the
                 // no-note silence gate still silences it when the music pauses). Strong kicks breathe above it.
                 val floor = 0.5f * s.levelPct.coerceIn(0f, 100f) / 100f
-                val targetAmp = max(floor, effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.2f)
+                // The phone's mixer sums music + sub and clips at full scale: past that ceiling the LEVEL slider
+                // stops mattering (everything slams into the same clip). Sidechain the sub by the headroom the
+                // music leaves: its peak minus our own contribution, so the SUM stays under ~1.0 and the slider
+                // keeps working across the whole range - the sub fills the space the music leaves open.
+                val captured = 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat()
+                val musicPeak = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
+                val headroom = (0.98f - musicPeak).coerceAtLeast(0.15f)
+                val targetAmp = max(floor, effAmp(drive) * Epicenter.gain(s)).coerceAtMost(1.2f).coerceAtMost(headroom)
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
