@@ -38,7 +38,7 @@ class SubSynthService : Service() {
     @Volatile private var lastPhase = 0f
     @Volatile private var envAmp = 0f
     private var lastCallbackMs = 0L
-    private val envFallMs = 1500.0
+    private var envFallMs = 1500.0
 
 
     companion object {
@@ -150,6 +150,9 @@ class SubSynthService : Service() {
         BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
             if (Epicenter.soloGen) return@setOnNote // solo holds the generator; tracking resumes when it ends
             val s = Epicenter.settings
+            // Real-subwoofer mode: clean sine, envelope breathing with the beat like the analog device.
+            synth.pureSine = s.subwoofer
+            envFallMs = if (s.subwoofer) 400.0 else 1500.0
             val now = android.os.SystemClock.uptimeMillis()
             val dtMs = (now - lastCallbackMs).coerceIn(0L, 200L)
             lastCallbackMs = now

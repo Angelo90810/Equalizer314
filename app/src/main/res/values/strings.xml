@@ -482,6 +482,7 @@
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">SUB-BASS GENERATOR</string>
     <string name="epic_auto">AUTO</string>
+    <string name="epic_subwoofer">REAL SUB</string>
     <string name="epic_test">TEST</string>
     <string name="epic_octave_down">OCTAVE −1</string>
     <string name="epic_sweep">SWEEP</string>

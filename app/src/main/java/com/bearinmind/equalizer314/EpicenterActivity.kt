@@ -38,8 +38,7 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var eqPrefs: EqPreferencesManager
     private lateinit var masterSwitch: MaterialSwitch
     private lateinit var autoButton: MaterialButton
-    private lateinit var octaveButton: MaterialButton
-    private lateinit var testButton: MaterialButton
+    private lateinit var subwooferButton: MaterialButton
     private lateinit var statusText: TextView
     private lateinit var genStatus: TextView
     private lateinit var spectrum: BassSpectrumView
@@ -108,7 +107,6 @@ class EpicenterActivity : AppCompatActivity() {
                 kotlin.math.ln(Epicenter.SWEEP_MAX / Epicenter.SWEEP_MIN) / kotlin.math.ln(2f) / 2f
             else Epicenter.halfWidthOct(s)
             genStatus.text = when {
-                Epicenter.testTone -> getString(R.string.epic_test_on)
                 !s.enabled || !SubSynthService.running -> ""
                 Epicenter.liveSubHz > 0f -> if (s.auto && note > 0f)
                     getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.liveSubHz))
@@ -134,8 +132,7 @@ class EpicenterActivity : AppCompatActivity() {
 
         masterSwitch = findViewById(R.id.epicMasterSwitch)
         autoButton = findViewById(R.id.epicAutoButton)
-        octaveButton = findViewById(R.id.epicOctaveButton)
-        testButton = findViewById(R.id.epicTestButton)
+        subwooferButton = findViewById(R.id.epicSubwooferButton)
         statusText = findViewById(R.id.epicStatus)
         genStatus = findViewById(R.id.epicGenStatus)
         spectrum = findViewById(R.id.epicSpectrum)
@@ -180,14 +177,7 @@ class EpicenterActivity : AppCompatActivity() {
             save(Epicenter.settings.copy(enabled = on))
         }
         autoButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(auto = on)) }
-        octaveButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(octaveDown = on)) }
-        testButton.addOnCheckedChangeListener { _, on ->
-            Epicenter.testTone = on
-            // Standalone: the tone must sound even with the master switch off.
-            if (on && !SubSynthService.running) SubSynthService.start(this)
-            else if (!on && !Epicenter.settings.enabled && SubSynthService.running) SubSynthService.stop(this)
-            syncStatus()
-        }
+        subwooferButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(subwoofer = on)) }
         sweepSlider.addOnChangeListener { _, v, fromUser ->
             sweepValue.text = getString(R.string.epic_hz, v.toInt())
             if (fromUser && !syncing) save(Epicenter.settings.copy(sweepHz = v))
@@ -253,8 +243,7 @@ class EpicenterActivity : AppCompatActivity() {
         syncing = true
         masterSwitch.isChecked = s.enabled
         autoButton.isChecked = s.auto
-        testButton.isChecked = Epicenter.testTone
-        octaveButton.isChecked = s.octaveDown
+        subwooferButton.isChecked = s.subwoofer
         sweepSlider.value = Math.round(s.sweepHz.coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)).toFloat()
         wideSlider.value = Math.round(s.widePct.coerceIn(0f, 100f)).toFloat()
         levelSlider.value = Math.round(s.levelPct.coerceIn(0f, 100f)).toFloat()

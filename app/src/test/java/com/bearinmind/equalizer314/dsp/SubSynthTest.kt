@@ -48,6 +48,16 @@ class SubSynthTest {
     }
 
     @Test
+    fun realSubwooferModeIsACleanSine() {
+        val synth = SubSynth(fs)
+        synth.pureSine = true
+        val out = render(synth, 1.0, 41f, 0.3f, true)
+        assertEquals(0.3, amp(out, fs / 2, fs, 41.0), 0.02)
+        // No 2nd harmonic: the real-sub mode plays the bare fundamental.
+        assertTrue(amp(out, fs / 2, fs, 82.0) < 0.01)
+    }
+
+    @Test
     fun releasesWhenUpdatesStop() {
         val synth = SubSynth(fs)
         render(synth, 0.5, 41f, 0.3f, true)

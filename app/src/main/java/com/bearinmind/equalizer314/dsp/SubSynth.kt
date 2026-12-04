@@ -41,6 +41,9 @@ class SubSynth(private val fs: Int) {
     @Volatile private var pendingPhaseErr = 0.0
     @Volatile private var seq = 0
     @Volatile private var lockedHz = 0.0
+
+    /** Real-subwoofer mode: a clean sine at the sub frequency (no earbud harmonic mix). */
+    @Volatile var pureSine = false
     private var seenSeq = 0
     private var framesSinceUpdate = Long.MAX_VALUE / 2
 
@@ -98,7 +101,7 @@ class SubSynth(private val fs: Int) {
             pendingPhaseErr *= (1.0 - 1.0 / 12000.0)
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            val m = mix(hz)
+            val m = if (pureSine) floatArrayOf(1f, 0f, 0f, 0f) else mix(hz)
             val wave = m[0] * sin(phase) + m[1] * sin(2 * phase) + m[2] * sin(3 * phase) + m[3] * sin(4 * phase)
             // The LEVEL (and the preamp) must stay effective across the whole range: the composite's shape is
             // fixed (normalized by its worst-case peak) and only the OUTPUT amplitude scales with "amp" —
