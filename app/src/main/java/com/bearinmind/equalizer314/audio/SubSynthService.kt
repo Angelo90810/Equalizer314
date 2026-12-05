@@ -40,6 +40,7 @@ class SubSynthService : Service() {
     private var lastCallbackMs = 0L
     private var envFallMs = 1500.0
     private var noNoteMs = 0L
+    private var musicEnv = 0f
 
 
     companion object {
@@ -174,15 +175,17 @@ class SubSynthService : Service() {
                 // "Always stand out": the analog Epicenter adds bass at the SET level regardless of how quiet the
                 // song's note is - the sub never drops below that floor while there is music to follow (the
                 // no-note silence gate still silences it when the music pauses). Strong kicks breathe above it.
-                // Reference-like levels: their measured sub sat at 0.10-0.13 amplitude with a clean (unclipped)
-                // mix - ours at 0.5 clipped the phone's mixer at full scale constantly, and the clipping masked
-                // the sub more than the level helped. Cap the sub at 0.45 and sidechain by the headroom the
-                // music leaves, so the SUM stays under ~1.0 and the slider works across the whole range.
+                // CONTINUOUS generation: the sub holds the LEVEL-set amplitude steadily, like the analog
+                // device's divided bass - it does not pulse with each kick (that reads as "vai e volta").
+                // The only dynamics left are safety: a slow headroom sidechain against the music's SUSTAINED
+                // level (1 s fall), so the sum never clips, and the no-note silence gate.
                 val floor = 0.25f * s.levelPct.coerceIn(0f, 100f) / 100f
                 val captured = 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat()
-                val musicPeak = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
-                val headroom = (0.95f - musicPeak).coerceAtLeast(0.12f)
-                val targetAmp = max(floor, effAmp(drive) * Epicenter.gain(s)).coerceAtMost(0.45f).coerceAtMost(headroom)
+                val musicPeakNow = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
+                musicEnv = if (musicPeakNow > musicEnv) musicEnv + (musicPeakNow - musicEnv) * (1 - kotlin.math.exp(-dtMs / 300.0)).toFloat()
+                           else musicEnv * kotlin.math.exp(-dtMs / 2000.0).toFloat()
+                val headroom = (0.95f - musicEnv).coerceAtLeast(0.12f)
+                val targetAmp = if (envAmp > 0f) floor.coerceAtMost(headroom) else 0f
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
