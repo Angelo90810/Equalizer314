@@ -44,6 +44,11 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var grBar: LimiterGrBarView
     private lateinit var grValue: TextView
     private lateinit var sampleRate: TextView
+    /** Live-tuning sliders: slider id -> spec (value TextView id, setter). */
+    private lateinit var tuneSliders: Map<Int, TuneSpec>
+
+    private class TuneSpec(val valueViewId: Int, val setter: (Float, Epicenter.Settings) -> Epicenter.Settings)
+
     private lateinit var sweepSlider: Slider
     private lateinit var wideSlider: Slider
     private lateinit var levelSlider: Slider
@@ -138,12 +143,24 @@ class EpicenterActivity : AppCompatActivity() {
         grValue = findViewById(R.id.epicGrValue)
         sampleRate = findViewById(R.id.epicSampleRate)
         sweepSlider = findViewById(R.id.epicSweepSlider)
+        tuneSliders = mapOf(
+            R.id.epicTuneharm2Slider to TuneSpec(R.id.epicTuneharm2Value) { v, t -> t.copy(harm2Pct = v) },
+            R.id.epicTuneharm3Slider to TuneSpec(R.id.epicTuneharm3Value) { v, t -> t.copy(harm3Pct = v) },
+            R.id.epicTuneharm4Slider to TuneSpec(R.id.epicTuneharm4Value) { v, t -> t.copy(harm4Pct = v) },
+            R.id.epicTuneampmaxSlider to TuneSpec(R.id.epicTuneampmaxValue) { v, t -> t.copy(subAmpMax = v / 100f) },
+            R.id.epicTuneceilSlider to TuneSpec(R.id.epicTuneceilValue) { v, t -> t.copy(outCeiling = v / 100f) },
+            R.id.epicTunedriveSlider to TuneSpec(R.id.epicTunedriveValue) { v, t -> t.copy(driveMax = v / 100f) },
+            R.id.epicTuneattSlider to TuneSpec(R.id.epicTuneattValue) { v, t -> t.copy(envAttackMs = v) },
+            R.id.epicTunefallSlider to TuneSpec(R.id.epicTunefallValue) { v, t -> t.copy(envFallMs = v) },
+            R.id.epicTunesubminSlider to TuneSpec(R.id.epicTunesubminValue) { v, t -> t.copy(subMinHz = v) },
+        )
         wideSlider = findViewById(R.id.epicWideSlider)
         levelSlider = findViewById(R.id.epicLevelSlider)
         sweepValue = findViewById(R.id.epicSweepValue)
         wideValue = findViewById(R.id.epicWideValue)
         levelValue = findViewById(R.id.epicLevelValue)
 
+        bindTuneListeners()
         BottomNavHelper.setup(this, NavScreen.EPICENTER, eqPrefs)
         // Power FAB toggles DynamicsProcessing, as on the Limiter tab.
         findViewById<android.widget.ImageButton>(R.id.powerFab).setOnClickListener {
@@ -247,11 +264,45 @@ class EpicenterActivity : AppCompatActivity() {
         sweepValue.text = getString(R.string.epic_hz, sweepSlider.value.toInt())
         wideValue.text = getString(R.string.epic_pct, wideSlider.value.toInt())
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
+        syncTune()
         // On after a restart (process killed): the generator comes back with the screen.
         applyRunState(s)
         applyLook(s)
         BottomNavHelper.updateStatus(this, eqPrefs)
         syncStatus()
+    }
+
+    private fun syncTune() {
+        val st = Epicenter.settings
+        for ((id, spec) in tuneSliders) {
+            val slider = findViewById<Slider>(id) ?: continue
+            val value = when (id) {
+                R.id.epicTuneharm2Slider -> st.harm2Pct
+                R.id.epicTuneharm3Slider -> st.harm3Pct
+                R.id.epicTuneharm4Slider -> st.harm4Pct
+                R.id.epicTuneampmaxSlider -> st.subAmpMax * 100f
+                R.id.epicTuneceilSlider -> st.outCeiling * 100f
+                R.id.epicTunedriveSlider -> st.driveMax * 100f
+                R.id.epicTuneattSlider -> st.envAttackMs
+                R.id.epicTunefallSlider -> st.envFallMs
+                else -> st.subMinHz
+            }
+            val step = slider.stepSize
+            val snapped = Math.round(value / step) * step
+            if (slider.value != snapped) slider.value = snapped
+            findViewById<TextView>(spec.valueViewId)?.text = "%.0f".format(snapped)
+        }
+    }
+
+    private fun bindTuneListeners() {
+        for ((id, spec) in tuneSliders) {
+            val slider = findViewById<Slider>(id) ?: continue
+            slider.addOnChangeListener { _, v, fromUser ->
+                if (!fromUser || syncing) return@addOnChangeListener
+                findViewById<TextView>(spec.valueViewId)?.text = "%.0f".format(v)
+                save(spec.setter(v, Epicenter.settings))
+            }
+        }
     }
 
     private fun syncStatus() {

@@ -304,6 +304,15 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicWidePct", s.widePct)
             .putFloat("epicLevelPct", s.levelPct)
             .putBoolean("epicOctaveDown", s.octaveDown)
+            .putFloat("epicHarm2Pct", s.harm2Pct)
+            .putFloat("epicHarm3Pct", s.harm3Pct)
+            .putFloat("epicHarm4Pct", s.harm4Pct)
+            .putFloat("epicSubAmpMax", s.subAmpMax)
+            .putFloat("epicOutCeiling", s.outCeiling)
+            .putFloat("epicDriveMax", s.driveMax)
+            .putFloat("epicEnvAttackMs", s.envAttackMs)
+            .putFloat("epicEnvFallMs", s.envFallMs)
+            .putFloat("epicSubMinHz", s.subMinHz)
             .apply()
     }
 

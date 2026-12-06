@@ -24,6 +24,23 @@ object Epicenter {
         /** Generate an octave below the note (for subwoofers) or on the note itself (phone mode: small earbuds can't
          *  reproduce 26-48 Hz). */
         val octaveDown: Boolean = false,
+        // Live tuning ("SINTONIA FINA"): defaults are the reference-calibrated values; Angelo moves them in the
+        // app without rebuilding, and I feed test values over the chat.
+        /** Octave-up content as a fraction of the fundamental (the reference's sub measures 2-6 %). */
+        val harm2Pct: Float = 6f,
+        val harm3Pct: Float = 2f,
+        val harm4Pct: Float = 1f,
+        /** The generated sub's steady amplitude at LEVEL 100 % (the reference sits at 0.10-0.45). */
+        val subAmpMax: Float = 0.4f,
+        /** Soft clip ceiling of the generated wave. */
+        val outCeiling: Float = 0.85f,
+        /** Drive cap into the tanh. */
+        val driveMax: Float = 1.2f,
+        /** Envelope: rise on a kick, fall between sections (ms). */
+        val envAttackMs: Float = 250f,
+        val envFallMs: Float = 1500f,
+        /** Deepest generated sub (Hz). */
+        val subMinHz: Float = 24f,
     )
 
     const val SWEEP_MIN = 20f
@@ -65,7 +82,7 @@ object Epicenter {
     const val SUB_MIN_HZ = 24f
 
     fun subHz(noteHz: Float, octaveDown: Boolean = settings.octaveDown): Float =
-        if (octaveDown) max(noteHz / 2f, SUB_MIN_HZ) else max(noteHz, SUB_MIN_HZ)
+        if (octaveDown) max(noteHz / 2f, settings.subMinHz) else max(noteHz, settings.subMinHz)
 
     /** Frequency to generate: always the note, like the real Epicenter (an octave below it in subwoofer mode, else
      *  on it). SWEEP/WIDE choose which notes are accepted; the sub tracks them as they pass. */

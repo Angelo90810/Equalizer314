@@ -152,6 +152,10 @@ class SubSynthService : Service() {
         BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
             if (Epicenter.soloGen) return@setOnNote // solo holds the generator; tracking resumes when it ends
             val s = Epicenter.settings
+            // Live tuning from the SINTONIA FINA card.
+            synth.harm = floatArrayOf(1f, s.harm2Pct / 100f, s.harm3Pct / 100f, s.harm4Pct / 100f)
+            synth.ceiling = s.outCeiling.toDouble()
+            envFallMs = s.envFallMs.toDouble()
             val now = android.os.SystemClock.uptimeMillis()
             val dtMs = (now - lastCallbackMs).coerceIn(0L, 200L)
             lastCallbackMs = now
@@ -181,7 +185,7 @@ class SubSynthService : Service() {
                 // level (1 s fall), so the sum never clips, and the no-note silence gate.
                 // The reference sub sits at 0.10-0.45 depending on the song's section, sustained: LEVEL maps the
                 // steady amplitude 0..0.4 directly.
-                val floor = 0.4f * s.levelPct.coerceIn(0f, 100f) / 100f
+                val floor = s.subAmpMax * s.levelPct.coerceIn(0f, 100f) / 100f
                 val captured = 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat()
                 val musicPeakNow = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
                 musicEnv = if (musicPeakNow > musicEnv) musicEnv + (musicPeakNow - musicEnv) * (1 - kotlin.math.exp(-dtMs / 300.0)).toFloat()
@@ -250,7 +254,7 @@ class SubSynthService : Service() {
                 }
                 subLevelNow = synth.level.toFloat()
                 subHzNow = if (synth.level > 1e-5) Epicenter.liveSubHz else 0f
-                subFundAmp = subLevelNow * com.bearinmind.equalizer314.dsp.SubSynth.mix(subHzNow.toDouble())[0]
+                subFundAmp = subLevelNow * synth.harm[0]
                 if (synth.level < 1e-5) silentFrames += CHUNK_FRAMES else silentFrames = 0
                 if (silentFrames > fs * IDLE_PAUSE_MS / 1000) {
                     // Nothing to play: stop the stream (no idle output keeping the audio HAL awake), poll for a note.

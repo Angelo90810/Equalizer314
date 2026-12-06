@@ -13,14 +13,8 @@ import kotlin.math.tanh
 class SubSynth(private val fs: Int) {
 
     companion object {
+        /** Default soft clip ceiling (live override in [ceiling]). */
         const val CEILING = 0.85
-
-        /**
-         * The reference sub's measured harmonic ratios across FOUR of its recordings (sub at 20-80 Hz): the
-         * octave-up is ~2-6 % of the fundamental, the 3rd ~0-4 % — the divided bass is essentially a PURE SINE.
-         * (The one recording that showed ~26 % was captured through a phone speaker, not the app's output.)
-         */
-        fun mix(hz: Double): FloatArray = floatArrayOf(1f, 0.06f, 0.02f, 0.01f)
 
         // Tuned for intra-auricular phones, per generated frequency: below ~55 Hz the driver can't reproduce the
         // fundamental, so the harmonics carry the sensation (the ear rebuilds the low note from them); at 60-120 Hz
@@ -33,6 +27,12 @@ class SubSynth(private val fs: Int) {
 
     @Volatile private var targetHz = 0.0
     @Volatile private var targetAmp = 0.0
+    /** Live harmonic weights (fractions of the fundamental), set by the service from the tuning card.
+     *  Defaults = the reference sub's measured ratios (near-pure sine: 6 % octave-up). */
+    @Volatile var harm = floatArrayOf(1f, 0.06f, 0.02f, 0.01f)
+    /** Live soft clip ceiling. */
+    @Volatile var ceiling = 0.85
+
     @Volatile private var seq = 0
 
     private var seenSeq = 0
@@ -77,8 +77,8 @@ class SubSynth(private val fs: Int) {
             amp = if (wantAmp > amp) attack * amp + (1 - attack) * wantAmp else release * amp + (1 - release) * wantAmp
             phase += 2 * PI * hz / fs
             if (phase > 2 * PI) phase -= 2 * PI
-            // The real-sub model with the reference's measured harmonic ratios.
-            val m = mix(hz)
+            // The real-sub model with the live harmonic weights from the tuning card.
+            val m = harm
             val wave = m[0] * sin(phase) + m[1] * sin(2 * phase) + m[2] * sin(3 * phase) + m[3] * sin(4 * phase)
             // The LEVEL (and the preamp) must stay effective across the whole range: the composite's shape is
             // fixed (normalized by its worst-case peak) and only the OUTPUT amplitude scales with "amp" —
@@ -86,7 +86,8 @@ class SubSynth(private val fs: Int) {
             // the output at the ceiling from ~10 % level up: nothing changed above that, and the deep tanh bend
             // (near-square wave) buzzed like a revving motor.
             val pk = m[0] + m[1] + m[2] + m[3]
-            val v = (CEILING * tanh(amp * wave / pk / CEILING)).toFloat()
+            val ceil = ceiling
+            val v = (ceil * tanh(amp * wave / pk / ceil)).toFloat()
             out[2 * i] = v
             out[2 * i + 1] = v
         }

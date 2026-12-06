@@ -43,7 +43,7 @@ android {
     buildTypes {
         // Installs next to the released app (own package, own settings) for testing the fork's changes.
         debug {
-            applicationIdSuffix = ".epicenter"
+            applicationIdSuffix = ".epicenter2"
             signingConfig = signingConfigs.getByName("fixedDebug")
         }
         release {
