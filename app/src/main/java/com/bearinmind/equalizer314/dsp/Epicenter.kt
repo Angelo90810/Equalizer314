@@ -31,7 +31,7 @@ object Epicenter {
         val harm3Pct: Float = 8f,
         val harm4Pct: Float = 1f,
         /** The generated sub's steady amplitude at LEVEL 100 % (the reference sits at 0.10-0.45). */
-        val subAmpMax: Float = 0.55f,
+        val subAmpMax: Float = 0.75f,
         /** Soft clip ceiling of the generated wave. */
         val outCeiling: Float = 0.85f,
         /** Drive cap into the tanh. */

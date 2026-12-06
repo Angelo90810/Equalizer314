@@ -42,6 +42,7 @@ class SubSynthService : Service() {
     private var noNoteMs = 0L
     private var noAcceptMs = 0L
     private var musicEnv = 0f
+    private var lastAcceptAt = 0L
 
 
     companion object {
@@ -167,7 +168,7 @@ class SubSynthService : Service() {
             val dtMs = (now - lastCallbackMs).coerceIn(0L, 200L)
             lastCallbackMs = now
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
-            if (accepted) { lastNoteHz = hz; lastPhase = phase }
+            if (accepted) { lastNoteHz = hz; lastPhase = phase; lastAcceptAt = now }
             // If the music's bass leaves the band (or the fit keeps reporting out-of-band content), the held note
             // must NOT drone forever: release it after ~2 s without an accepted note (AUTO). Manual mode holds.
             noAcceptMs = if (accepted || !s.auto) 0L else noAcceptMs + dtMs
@@ -202,7 +203,10 @@ class SubSynthService : Service() {
                 musicEnv = if (musicPeakNow > musicEnv) musicEnv + (musicPeakNow - musicEnv) * (1 - kotlin.math.exp(-dtMs / 300.0)).toFloat()
                            else musicEnv * kotlin.math.exp(-dtMs / 2000.0).toFloat()
                 val headroom = (0.98f - musicEnv).coerceAtLeast(0.25f)
-                val targetAmp = if (envAmp > 0f) floor.coerceAtMost(headroom) else 0f
+                // The floor ("always stand out") only applies while the note tracking is FRESH (an accepted note
+                // within ~1.5 s): with the music silent or bassless, the fit's noise must not hold the sub up.
+                val floorActive = envAmp > 0f && (now - lastAcceptAt) < 1500L
+                val targetAmp = if (floorActive) floor.coerceAtMost(headroom) else 0f
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
