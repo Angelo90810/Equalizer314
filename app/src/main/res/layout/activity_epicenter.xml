@@ -303,7 +303,7 @@
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
-                    <com.google.android.material.slider.Slider
+                <com.google.android.material.slider.Slider
                         android:id="@+id/epicLevelSlider"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -312,8 +312,6 @@
                         android:stepSize="1"
                         android:value="60"
                         app:labelBehavior="gone" />
-
-                </LinearLayout>
 
                     <TextView
                         android:layout_width="match_parent"
@@ -639,7 +637,7 @@
                         android:value="24"
                         app:labelBehavior="gone" />
 
-
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
