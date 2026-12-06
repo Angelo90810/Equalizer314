@@ -179,7 +179,9 @@ class SubSynthService : Service() {
                 // device's divided bass - it does not pulse with each kick (that reads as "vai e volta").
                 // The only dynamics left are safety: a slow headroom sidechain against the music's SUSTAINED
                 // level (1 s fall), so the sum never clips, and the no-note silence gate.
-                val floor = 0.25f * s.levelPct.coerceIn(0f, 100f) / 100f
+                // The reference sub sits at 0.10-0.45 depending on the song's section, sustained: LEVEL maps the
+                // steady amplitude 0..0.4 directly.
+                val floor = 0.4f * s.levelPct.coerceIn(0f, 100f) / 100f
                 val captured = 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat()
                 val musicPeakNow = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
                 musicEnv = if (musicPeakNow > musicEnv) musicEnv + (musicPeakNow - musicEnv) * (1 - kotlin.math.exp(-dtMs / 300.0)).toFloat()

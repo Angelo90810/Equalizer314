@@ -16,14 +16,11 @@ class SubSynth(private val fs: Int) {
         const val CEILING = 0.85
 
         /**
-         * The reference sub's measured harmonic ratios (45 frames of its output, sub at 25-50 Hz): the octave-up
-         * is ~26 % of the fundamental (a little more on deep subs, ~0.30 at 30 Hz, a little less on shallow
-         * ones, ~0.18 at 50 Hz), the 3rd ~14 %, the 4th ~9 % — nearly constant with frequency.
+         * The reference sub's measured harmonic ratios across FOUR of its recordings (sub at 20-80 Hz): the
+         * octave-up is ~2-6 % of the fundamental, the 3rd ~0-4 % — the divided bass is essentially a PURE SINE.
+         * (The one recording that showed ~26 % was captured through a phone speaker, not the app's output.)
          */
-        fun mix(hz: Double): FloatArray {
-            val f = hz.toFloat().coerceIn(20f, 120f)
-            return floatArrayOf(1f, (0.42f - 0.005f * f), (0.19f - 0.0012f * f), 0.09f)
-        }
+        fun mix(hz: Double): FloatArray = floatArrayOf(1f, 0.06f, 0.02f, 0.01f)
 
         // Tuned for intra-auricular phones, per generated frequency: below ~55 Hz the driver can't reproduce the
         // fundamental, so the harmonics carry the sensation (the ear rebuilds the low note from them); at 60-120 Hz
