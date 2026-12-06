@@ -155,8 +155,9 @@ class SubSynthService : Service() {
             // Live tuning from the SINTONIA FINA card, ADAPTIVE by frequency: the octave-up carries the
             // sensation on small drivers, and a deep sub (24-45 Hz) needs much more of it than a shallow one
             // (60-120 Hz, which small drivers already reproduce). HARM 2X sets the value at the deep end.
-            val hz = Epicenter.liveSubHz
-            val adapt = (1.6f - hz / 75f).coerceIn(0.15f, 1f)
+            // NOTE: this shadows nothing - the callback's `hz` below is the DETECTED note, used for accepting.
+            val subHzLive = Epicenter.liveSubHz
+            val adapt = (1.6f - subHzLive / 75f).coerceIn(0.15f, 1f)
             val h2 = s.harm2Pct / 100f * adapt
             synth.harm = floatArrayOf(1f, h2, (s.harm3Pct / 100f) * adapt, s.harm4Pct / 100f)
             synth.ceiling = s.outCeiling.toDouble()
