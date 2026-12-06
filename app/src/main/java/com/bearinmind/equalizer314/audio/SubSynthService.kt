@@ -40,6 +40,7 @@ class SubSynthService : Service() {
     private var lastCallbackMs = 0L
     private var envFallMs = 1500.0
     private var noNoteMs = 0L
+    private var noAcceptMs = 0L
     private var musicEnv = 0f
 
 
@@ -167,6 +168,10 @@ class SubSynthService : Service() {
             lastCallbackMs = now
             val accepted = hz > 0f && Epicenter.accepts(s, hz)
             if (accepted) { lastNoteHz = hz; lastPhase = phase }
+            // If the music's bass leaves the band (or the fit keeps reporting out-of-band content), the held note
+            // must NOT drone forever: release it after ~2 s without an accepted note (AUTO). Manual mode holds.
+            noAcceptMs = if (accepted || !s.auto) 0L else noAcceptMs + dtMs
+            if (noAcceptMs > 2000L) lastNoteHz = 0f
             // Slow envelope: ~250 ms rise (the reference's sub swells smoothly; a fast re-strike each kick makes
             // the sub breathe), slow ~1.5 s fall between them.
             envAmp = if (amp > envAmp) envAmp + (amp - envAmp) * (1 - kotlin.math.exp(-dtMs / 250.0)).toFloat()
