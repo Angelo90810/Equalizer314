@@ -81,11 +81,19 @@ class EpicenterActivity : AppCompatActivity() {
             // Same estimate as the Limiter tab: peak over the limiter threshold.
             // The generated sub plays on its own track, so the limiter never "sees" it directly - the estimate
             // below is the combined loudness the ear faces (music peak + sub level summed linearly).
+            // GR works while the Epicenter runs, even with the EQ's limiter off: the generated sub's own
+            // overage against the limiter threshold. With the EQ limiter on, the combined (music + sub) estimate.
+            val subDb = (20.0 * log10(SubSynthService.subLevelNow.coerceAtLeast(1e-5f).toDouble())).toFloat()
             val combinedLin = 10.0.pow(BassAnalyzer.peakDb / 20.0) + SubSynthService.subLevelNow
             val combinedDb = (20.0 * log10(combinedLin.coerceAtLeast(1e-5))).toFloat()
-            val gr = if (eqPrefs.getLimiterEnabled()) (combinedDb - eqPrefs.getLimiterThreshold()).coerceAtLeast(0f) else 0f
+            val thr = eqPrefs.getLimiterThreshold()
+            val gr = when {
+                eqPrefs.getLimiterEnabled() -> (combinedDb - thr).coerceAtLeast(0f)
+                Epicenter.settings.enabled -> (subDb - thr).coerceAtLeast(0f)
+                else -> 0f
+            }
             grBar.grDb = gr
-            grValue.text = if (eqPrefs.getLimiterEnabled()) "%.1f dB".format(-gr) else "--"
+            grValue.text = "%.1f dB".format(-gr)
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
             val note = Epicenter.liveNoteHz

@@ -152,8 +152,13 @@ class SubSynthService : Service() {
         BassAnalyzer.onNote = setOnNote@{ hz, amp, phase ->
             if (Epicenter.soloGen) return@setOnNote // solo holds the generator; tracking resumes when it ends
             val s = Epicenter.settings
-            // Live tuning from the SINTONIA FINA card.
-            synth.harm = floatArrayOf(1f, s.harm2Pct / 100f, s.harm3Pct / 100f, s.harm4Pct / 100f)
+            // Live tuning from the SINTONIA FINA card, ADAPTIVE by frequency: the octave-up carries the
+            // sensation on small drivers, and a deep sub (24-45 Hz) needs much more of it than a shallow one
+            // (60-120 Hz, which small drivers already reproduce). HARM 2X sets the value at the deep end.
+            val hz = Epicenter.liveSubHz
+            val adapt = (1.6f - hz / 75f).coerceIn(0.15f, 1f)
+            val h2 = s.harm2Pct / 100f * adapt
+            synth.harm = floatArrayOf(1f, h2, (s.harm3Pct / 100f) * adapt, s.harm4Pct / 100f)
             synth.ceiling = s.outCeiling.toDouble()
             envFallMs = s.envFallMs.toDouble()
             val now = android.os.SystemClock.uptimeMillis()
@@ -190,7 +195,7 @@ class SubSynthService : Service() {
                 val musicPeakNow = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
                 musicEnv = if (musicPeakNow > musicEnv) musicEnv + (musicPeakNow - musicEnv) * (1 - kotlin.math.exp(-dtMs / 300.0)).toFloat()
                            else musicEnv * kotlin.math.exp(-dtMs / 2000.0).toFloat()
-                val headroom = (0.95f - musicEnv).coerceAtLeast(0.12f)
+                val headroom = (0.98f - musicEnv).coerceAtLeast(0.25f)
                 val targetAmp = if (envAmp > 0f) floor.coerceAtMost(headroom) else 0f
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
