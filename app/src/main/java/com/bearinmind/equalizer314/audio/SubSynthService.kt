@@ -160,8 +160,10 @@ class SubSynthService : Service() {
             // NOTE: this shadows nothing - the callback's `hz` below is the DETECTED note, used for accepting.
             val subHzLive = Epicenter.liveSubHz
             val adapt = (1.6f - subHzLive / 75f).coerceIn(0.15f, 1f)
-            val h2 = s.harm2Pct / 100f * adapt
-            synth.harm = floatArrayOf(1f, h2, (s.harm3Pct / 100f) * adapt, s.harm4Pct / 100f)
+            // Measured from the reference app's output (its dominant sub at 55 Hz):
+            // h2 ~10.5%, h3 ~8.9%, h4 ~8.1% - warm, not a pure sine, "grave limpo".
+            val h2 = 0.105f * adapt
+            synth.harm = floatArrayOf(1f, h2, 0.089f * adapt, 0.081f)
             synth.ceiling = s.outCeiling.toDouble()
             envFallMs = s.envFallMs.toDouble()
             val now = android.os.SystemClock.uptimeMillis()
