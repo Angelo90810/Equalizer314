@@ -484,13 +484,13 @@
     <string name="epic_octave_down">OITAVA −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
-    <string name="epic_level">LEVEL</string>
+    <string name="epic_level">SUB BASS</string>
     <string name="epic_hz">%1$d Hz</string>
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
     <string name="epic_following_on_note">Sub restaurado na nota %1$d Hz</string>
     <string name="epic_following">Nota %1$d Hz → sub restaurado em %2$d Hz</string>
-    <string name="epic_desc">Restaura o grave da PROPRIA musica: realce low-shelf pelo motor do app (BASS RESTORE), com AUTO centrando na faixa de graves da musica e o limiter segurando o resultado. LEVEL define a quantidade de realce (100% = +24 dB) e tambem o nivel do SUB-HARMONIC. SWEEP/WIDE so agem com o SUB-HARMONIC ligado.</string>
+    <string name="epic_desc">Dois controles independentes: BASS RESTORE realca o grave da PROPRIA musica pelo motor do app (low shelf, o AUTO centra na faixa de graves da musica e o limiter segura o resultado); SUB BASS soma a camada restaurada de oitava abaixo (LEVEL define o volume dela, SWEEP/WIDE a faixa). O restore nao realca o sub gerado - ele realca a musica.</string>
     <string name="epic_status_no_meter">O bass restorer precisa da permissão de gravação de áudio (igual ao espectro e ao medidor do Limiter)</string>
     <string name="epic_note">O subgrave chega uns 80–120 ms depois da nota e acompanha a altura e o volume dela, não o formato exato da onda. O espectro e o medidor do limiter são estimativas, como na aba do Limiter.</string>
     <string name="epic_generator_channel">Epicenter</string>

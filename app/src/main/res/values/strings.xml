@@ -484,6 +484,7 @@
     <string name="epic_auto">AUTO</string>
     <string name="epic_subwoofer">REAL SUB</string>
     <string name="epic_restore_active">BASS RESTORE +%1$d dB @ %2$d Hz</string>
+    <string name="epic_restore_label">BASS RESTORE</string>
     <string name="epic_subgen">SUB BASS</string>
     <string name="epic_db">%1$d dB</string>
     <string name="epic_restore">BASS RESTORE</string>
@@ -491,13 +492,13 @@
     <string name="epic_octave_down">OCTAVE −1</string>
     <string name="epic_sweep">SWEEP</string>
     <string name="epic_wide">WIDE</string>
-    <string name="epic_level">LEVEL</string>
+    <string name="epic_level">SUB BASS</string>
     <string name="epic_hz">%1$d Hz</string>
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
     <string name="epic_following_on_note">Sub restored on the note at %1$d Hz</string>
     <string name="epic_following">Note %1$d Hz → sub restored at %2$d Hz</string>
-    <string name="epic_desc">Restores the bass of the music ITSELF: a low-shelf boost through the app engine (BASS RESTORE), with AUTO centering it on the music bass and the limiter holding it back. LEVEL sets the restore amount (100% = +24 dB) and also the SUB-HARMONIC remix level. SWEEP/WIDE only act when SUB-HARMONIC is on.</string>
+    <string name="epic_desc">Two independent controls: BASS RESTORE boosts the music own bass through the app engine (a low shelf, AUTO centers it on the music bass, the limiter holds it back); SUB BASS adds the octave-down restored layer on top (LEVEL sets its volume, SWEEP/WIDE its band). The restore does not boost the generated sub - it boosts the music itself.</string>
     <string name="epic_status_no_meter">The bass restorer needs the audio recording permission (same as the spectrum and the Limiter meter)</string>
     <string name="epic_note">The sub arrives about 80–120 ms after the note and follows its pitch and level, not its exact waveform. The spectrum and limiter meter are estimates, as on the Limiter tab.</string>
     <string name="epic_generator_channel">Epicenter</string>

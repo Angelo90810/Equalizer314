@@ -221,7 +221,15 @@ class EpicenterActivity : AppCompatActivity() {
         }
         levelSlider.addOnChangeListener { _, v, fromUser ->
             levelValue.text = getString(R.string.epic_pct, v.toInt())
+            // LEVEL is the SUB BASS level (the generated layer), independent of the bass restore amount.
             if (fromUser && !syncing) save(Epicenter.settings.copy(levelPct = v))
+        }
+        // BASS RESTORE: how much the music's own bass is boosted (independent knob).
+        val restoreSlider = findViewById<Slider>(R.id.epicRestoreSlider)
+        restoreSlider.addOnChangeListener { _, v, fromUser ->
+            findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, v.toInt())
+            if (!fromUser || syncing) return@addOnChangeListener
+            save(Epicenter.settings.copy(restoreDb = v))
         }
 
         syncAll()
@@ -289,7 +297,9 @@ class EpicenterActivity : AppCompatActivity() {
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
         findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)?.isChecked = s.subGenerator
 
-        // LEVEL is the restore amount now; the restore follows it.
+        val rs = findViewById<Slider>(R.id.epicRestoreSlider)
+        if (rs.value != s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)) rs.value = s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)
+        findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, s.restoreDb.toInt())
         applyRestore(s.restoreDb)
         // On after a restart (process killed): the generator comes back with the screen.
         applyRunState(s)
