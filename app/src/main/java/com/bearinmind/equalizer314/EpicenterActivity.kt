@@ -180,12 +180,6 @@ class EpicenterActivity : AppCompatActivity() {
 
         val subGenButton = findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)
         subGenButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(subGenerator = on)) }
-        val restoreSlider = findViewById<Slider>(R.id.epicRestoreSlider)
-        restoreSlider.addOnChangeListener { _, v, fromUser ->
-            findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, v.toInt())
-            if (!fromUser || syncing) return@addOnChangeListener
-            save(Epicenter.settings.copy(restoreDb = v))
-        }
         BottomNavHelper.setup(this, NavScreen.EPICENTER, eqPrefs)
         // Power FAB toggles DynamicsProcessing, as on the Limiter tab.
         findViewById<android.widget.ImageButton>(R.id.powerFab).setOnClickListener {
@@ -259,14 +253,11 @@ class EpicenterActivity : AppCompatActivity() {
     }
 
     private fun applyRunState(s: Epicenter.Settings) {
-        // Reconcile with the SERVICE's truth: a foreground service survives the activity leaving, so when the
-        // user returns the switch must reflect what is actually running - never show OFF while it plays.
         if (s.enabled && !SubSynthService.running) SubSynthService.start(this)
         else if (!s.enabled && SubSynthService.running) {
-            val adopted = s.copy(enabled = true)
-            Epicenter.settings = adopted
-            eqPrefs.saveEpicenter(adopted)
-            masterSwitch.isChecked = true
+            // OFF means OFF: stop the generator service AND drop the bass restore from the engine.
+            SubSynthService.stop(this)
+            eqService?.dynamicsManager?.setBassRestore(0f)
         }
     }
 
@@ -298,9 +289,7 @@ class EpicenterActivity : AppCompatActivity() {
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
         findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)?.isChecked = s.subGenerator
 
-        val rs = findViewById<Slider>(R.id.epicRestoreSlider)
-        if (rs.value != s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)) rs.value = s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)
-        findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, s.restoreDb.toInt())
+        // LEVEL is the restore amount now; the restore follows it.
         applyRestore(s.restoreDb)
         // On after a restart (process killed): the generator comes back with the screen.
         applyRunState(s)

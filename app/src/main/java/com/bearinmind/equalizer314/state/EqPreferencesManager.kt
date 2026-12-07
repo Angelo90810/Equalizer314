@@ -295,7 +295,8 @@ class EqPreferencesManager(context: Context) {
             levelPct = prefs.getFloat("epicLevelPct", d.levelPct),
             octaveDown = true, // the analog Epicenter (and the reference app) always generate an octave below
             subGenerator = prefs.getBoolean("epicSubGenerator", d.subGenerator),
-            restoreDb = prefs.getFloat("epicRestoreDb", d.restoreDb).let { if (it <= 0f) d.restoreDb else it },
+            // LEVEL is the restore amount: 100% = +24 dB.
+            restoreDb = prefs.getFloat("epicLevelPct", d.levelPct) * 0.24f,
             restoreCenterHz = prefs.getFloat("epicRestoreCenter", d.restoreCenterHz),
         )
     }

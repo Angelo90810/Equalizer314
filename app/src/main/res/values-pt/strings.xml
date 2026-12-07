@@ -475,10 +475,10 @@
     <string name="output_session_compatibility">Compatibilidade de saída de áudio</string>
     <string name="output_session_compatibility_description">Usa as sessões de áudio dos apps quando o processamento de todo o sistema não chega à sua saída. «Todo o sistema» aplica as configurações atuais a todas as sessões de mídia detectadas; «Por sessão» mantém as predefinições de cada app. Requer a detecção de sessões. Novas sessões podem levar um momento para se conectar.</string>
     <string name="epic_title">Epicenter</string>
-    <string name="epic_live_wave">ONDA GERADA — AO VIVO</string>
+    <string name="epic_live_wave">SUB-HARMONIC WAVE — LIVE</string>
     <string name="epic_live_spectrum">ESPECTRO AO VIVO</string>
     <string name="epic_limiter_gr">LIMITER GR</string>
-    <string name="epic_restorer">GERADOR DE SUBGRAVE</string>
+    <string name="epic_restorer">Epicenter</string>
     <string name="epic_auto">AUTO</string>
     <string name="epic_test">TESTE</string>
     <string name="epic_octave_down">OITAVA −1</string>
@@ -490,11 +490,11 @@
     <string name="epic_khz">%1$s kHz</string>
     <string name="epic_following_on_note">Gerando na nota %1$d Hz</string>
     <string name="epic_following">Nota %1$d Hz → gerando %2$d Hz</string>
-    <string name="epic_desc">Restaura o grave da PROPRIA musica: realce low-shelf pelo motor do app (BASS RESTORE), com AUTO centrando na faixa de graves da musica e o limiter segurando o resultado. SUB-HARMONIC soma um sintetizador de oitava abaixo opcional. SWEEP/WIDE/LEVEL so agem com o SUB-HARMONIC ligado.</string>
+    <string name="epic_desc">Restaura o grave da PROPRIA musica: realce low-shelf pelo motor do app (BASS RESTORE), com AUTO centrando na faixa de graves da musica e o limiter segurando o resultado. LEVEL define a quantidade de realce (100% = +24 dB) e tambem o nivel do SUB-HARMONIC. SWEEP/WIDE so agem com o SUB-HARMONIC ligado.</string>
     <string name="epic_status_no_meter">O gerador precisa da permissão de gravar áudio (a mesma do espectro e do medidor do Limiter)</string>
     <string name="epic_note">O subgrave chega uns 80–120 ms depois da nota e acompanha a altura e o volume dela, não o formato exato da onda. O espectro e o medidor do limiter são estimativas, como na aba do Limiter.</string>
-    <string name="epic_generator_channel">Subgrave do Epicenter</string>
-    <string name="epic_generator_notif">Epicenter gerando subgrave</string>
+    <string name="epic_generator_channel">Epicenter</string>
+    <string name="epic_generator_notif">Epicenter ativo</string>
     <string name="epic_note_outside">Nota %1$d Hz detectada, mas fora da faixa do SWEEP (SWEEP em %2$d Hz): ajuste o SWEEP para %1$d Hz, ou use o AUTO</string>
     <string name="epic_no_note">Aguardando uma nota grave (toque música com grave)</string>
     <string name="epic_test_on">Diagnóstico: tom constante de 90 Hz, independente de tudo. Se ouvir, o gerador funciona e o problema é nível ou frequência.</string>
