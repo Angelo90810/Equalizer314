@@ -313,7 +313,7 @@ class EpicenterActivity : AppCompatActivity() {
                 else -> st.subMinHz
             }
             val step = slider.stepSize
-            val snapped = Math.round(value / step) * step
+            val snapped = (Math.round(value / step) * step).coerceIn(slider.valueFrom, slider.valueTo)
             if (slider.value != snapped) slider.value = snapped
             findViewById<TextView>(spec.valueViewId)?.text = "%.0f".format(snapped)
         }
