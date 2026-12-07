@@ -313,6 +313,7 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicEnvAttackMs", s.envAttackMs)
             .putFloat("epicEnvFallMs", s.envFallMs)
             .putFloat("epicSubMinHz", s.subMinHz)
+            .putFloat("epicRestoreDb", s.restoreDb)
             .apply()
     }
 

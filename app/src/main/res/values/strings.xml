@@ -483,6 +483,9 @@
     <string name="epic_restorer">SUB-BASS GENERATOR</string>
     <string name="epic_auto">AUTO</string>
     <string name="epic_subwoofer">REAL SUB</string>
+    <string name="epic_db">%1$d dB</string>
+    <string name="epic_restore">BASS RESTORE</string>
+    <string name="epic_restore_desc">Boosts the music\'s OWN bass (low shelf through the app\'s engine) - the bass restore of a real epicenter. 0 dB = off.</string>
     <string name="epic_tune_title">FINE TUNING (live)</string>
     <string name="epic_test">TEST</string>
     <string name="epic_octave_down">OCTAVE −1</string>

@@ -41,6 +41,8 @@ object Epicenter {
         val envFallMs: Float = 1500f,
         /** Deepest generated sub (Hz). */
         val subMinHz: Float = 24f,
+        /** BASS RESTORE: low-shelf boost of the music's own bass through the app's effect engine (0 = off). */
+        val restoreDb: Float = 0f,
     )
 
     const val SWEEP_MIN = 20f

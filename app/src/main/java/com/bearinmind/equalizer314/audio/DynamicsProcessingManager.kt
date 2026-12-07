@@ -39,6 +39,13 @@ class DynamicsProcessingManager {
          */
         @Volatile var preampLiveDb: Float = 0f
 
+        /**
+         * BASS RESTORE: a low-shelf boost applied on top of the curve (the bands below ~90 Hz get the full
+         * amount, tapering to nothing at 300 Hz). This is what the reference "bass restore" apps actually are:
+         * the music's OWN bass raised by a filter chain + limiter, not a generated tone.
+         */
+        @Volatile var bassRestoreDb: Float = 0f
+
         /** Writes MBC bands into any DP — disabled bands get neutral pass-through params (AOSP ignores inUse=false). */
         fun writeMbcBands(
             dp: DynamicsProcessing,
@@ -302,6 +309,12 @@ class DynamicsProcessingManager {
     }
 
     /** Re-send the live curve, input gains and limiter to the same effect (no rebuild); false when not ours or not running (issue #109). */
+    /** Applies the Bass Restore low-shelf on top of the current curve (no-op while the effect is off). */
+    fun setBassRestore(db: Float) {
+        bassRestoreDb = db
+        if (isActive) rewriteInPlace()
+    }
+
     fun rewriteInPlace(): Boolean {
         val dp = dynamicsProcessing ?: return false
         val eq = lastEq ?: return false
@@ -554,6 +567,22 @@ class DynamicsProcessingManager {
             dp.setInputGainbyChannel(1, preamp + rightOffsetDb)
         } catch (e: Throwable) {
             Log.w(TAG, "setInputGainbyChannel failed", e)
+        }
+        // Bass Restore: boost the low bands on top of the curve (full below 90 Hz, taper to 300 Hz).
+        if (bassRestoreDb != 0f) {
+            val amt = bassRestoreDb
+            for (i in cutoffs.indices) {
+                val f = cutoffs[i]
+                val w = when { f <= 90f -> 1f; f >= 300f -> 0f; else -> (300f - f) / 210f }
+                if (w > 0f) { leftGains[i] += amt * w; rightGains[i] += amt * w }
+            }
+            if (postCutoffs != null && leftPostGains != null && rightPostGains != null) {
+                for (i in postCutoffs.indices) {
+                    val f = postCutoffs[i]
+                    val w = when { f <= 90f -> 1f; f >= 300f -> 0f; else -> (300f - f) / 210f }
+                    if (w > 0f) { leftPostGains[i] += amt * w; rightPostGains[i] += amt * w }
+                }
+            }
         }
         // Atomic per-channel EQ swap — one binder transaction per channel.
         val leftEqObj = DynamicsProcessing.Eq(true, true, n)

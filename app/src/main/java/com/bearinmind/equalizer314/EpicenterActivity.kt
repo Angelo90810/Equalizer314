@@ -169,6 +169,12 @@ class EpicenterActivity : AppCompatActivity() {
         levelValue = findViewById(R.id.epicLevelValue)
 
         bindTuneListeners()
+        val restoreSlider = findViewById<Slider>(R.id.epicRestoreSlider)
+        restoreSlider.addOnChangeListener { _, v, fromUser ->
+            findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, v.toInt())
+            if (!fromUser || syncing) return@addOnChangeListener
+            save(Epicenter.settings.copy(restoreDb = v))
+        }
         BottomNavHelper.setup(this, NavScreen.EPICENTER, eqPrefs)
         // Power FAB toggles DynamicsProcessing, as on the Limiter tab.
         findViewById<android.widget.ImageButton>(R.id.powerFab).setOnClickListener {
@@ -273,6 +279,10 @@ class EpicenterActivity : AppCompatActivity() {
         wideValue.text = getString(R.string.epic_pct, wideSlider.value.toInt())
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
         syncTune()
+        val rs = findViewById<Slider>(R.id.epicRestoreSlider)
+        if (rs.value != s.restoreDb) rs.value = s.restoreDb
+        findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, s.restoreDb.toInt())
+        applyRestore(s.restoreDb)
         // On after a restart (process killed): the generator comes back with the screen.
         applyRunState(s)
         applyLook(s)
@@ -300,6 +310,18 @@ class EpicenterActivity : AppCompatActivity() {
             if (slider.value != snapped) slider.value = snapped
             findViewById<TextView>(spec.valueViewId)?.text = "%.0f".format(snapped)
         }
+    }
+
+    private fun applyRestore(db: Float) {
+        val mgr = eqService?.dynamicsManager
+        if (db > 0f && mgr != null && !mgr.isActive) {
+            // The restore runs on the app's effect engine: start it flat if the user's power is off.
+            EqService.start(this)
+            val eq = com.bearinmind.equalizer314.dsp.ParametricEqualizer()
+            eqPrefs.restoreState(eq)
+            mgr.start(eq)
+        }
+        mgr?.setBassRestore(db)
     }
 
     private fun bindTuneListeners() {
