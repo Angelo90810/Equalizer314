@@ -186,27 +186,17 @@ class SubSynthService : Service() {
                 val note = if (s.auto) lastNoteHz else 0f
                 val sub = if (s.auto) Epicenter.generationHz(s, note)
                           else Epicenter.subHz(s.sweepHz, s.octaveDown)
-                // Manual mode booms even when the fit finds nothing in the band: fall back to the song's peak.
-                val drive = if (s.auto) envAmp else max(envAmp, 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat() * 0.4f)
-                // "Always stand out": the analog Epicenter adds bass at the SET level regardless of how quiet the
-                // song's note is - the sub never drops below that floor while there is music to follow (the
-                // no-note silence gate still silences it when the music pauses). Strong kicks breathe above it.
-                // CONTINUOUS generation: the sub holds the LEVEL-set amplitude steadily, like the analog
-                // device's divided bass - it does not pulse with each kick (that reads as "vai e volta").
-                // The only dynamics left are safety: a slow headroom sidechain against the music's SUSTAINED
-                // level (1 s fall), so the sum never clips, and the no-note silence gate.
-                // The reference sub sits at 0.10-0.45 depending on the song's section, sustained: LEVEL maps the
-                // steady amplitude 0..0.4 directly.
-                val floor = s.subAmpMax * s.levelPct.coerceIn(0f, 100f) / 100f
+                // The PATENT circuit (US 4,698,842): the divider's output amplitude IS the filtered bass
+                // envelope of the music - the sub is the music's own bass waveform at half frequency, not a
+                // steady tone. LEVEL is the remix amount (the dash knob). No music bass = no output.
+                val remix = s.levelPct.coerceIn(0f, 100f) / 100f * 2.5f
                 val captured = 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat()
                 val musicPeakNow = (captured - 0.7f * synth.level.toFloat()).coerceAtLeast(0.05f)
                 musicEnv = if (musicPeakNow > musicEnv) musicEnv + (musicPeakNow - musicEnv) * (1 - kotlin.math.exp(-dtMs / 300.0)).toFloat()
                            else musicEnv * kotlin.math.exp(-dtMs / 2000.0).toFloat()
                 val headroom = (0.98f - musicEnv).coerceAtLeast(0.25f)
-                // The floor ("always stand out") only applies while the note tracking is FRESH (an accepted note
-                // within ~1.5 s): with the music silent or bassless, the fit's noise must not hold the sub up.
-                val floorActive = envAmp > 0f && (now - lastAcceptAt) < 1500L
-                val targetAmp = if (floorActive) floor.coerceAtMost(headroom) else 0f
+                val targetAmp = (envAmp * remix * (if (s.auto) 1f else max(1f, 10.0.pow(BassAnalyzer.peakDb / 20.0).toFloat() / envAmp.coerceAtLeast(0.02f))))
+                    .coerceAtMost(s.subAmpMax).coerceAtMost(headroom)
                 synth.setTarget(sub, targetAmp, if (s.auto) lastPhase else 0f)
                 // In phone mode the generated sine sits on the note itself, so it can't be excluded from tracking —
                 // the fit then reads note + sub (their amplitudes add up; the ceiling handles the peaks).
@@ -228,14 +218,31 @@ class SubSynthService : Service() {
     private fun runEngine(synth: SubSynth, fs: Int) {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
         var track: AudioTrack? = null
+        var subLimiter: android.media.audiofx.DynamicsProcessing? = null
         try {
             val t = buildTrack(fs); track = t
             t.play()
+            var lastSample = 0f
+            // A DynamicsProcessing limiter ON THE SUB'S OWN SESSION: the EQ's limiter never sees this track,
+            // so the generated wave was never limited - this one is, at the same threshold, and its gain
+            // reduction is what the LIMITER GR meter shows.
+            try {
+                val thr = com.bearinmind.equalizer314.state.EqPreferencesManager(this).getLimiterThreshold()
+                val dp = android.media.audiofx.DynamicsProcessing(t.audioSessionId)
+                dp.setEnabled(true)
+                val lim = android.media.audiofx.DynamicsProcessing.Limiter(
+                    true, true, 0 /* link group */, 1f /* attack ms */, 60f /* release ms */, 10f /* ratio */,
+                    thr, 0f /* post gain */)
+                dp.setLimiterAllChannelsTo(lim)
+                subLimiter = dp
+                Log.i(TAG, "sub limiter on at %.0f dB (session %d)".format(thr, t.audioSessionId))
+            } catch (e: Throwable) {
+                Log.w(TAG, "sub limiter unavailable", e)
+            }
             val out = FloatArray(CHUNK_FRAMES * 2)
             var silentFrames = 0
             var paused = false
             var announced = false
-            var lastSample = 0f
             while (active) {
                 if (Epicenter.soloGen && !Epicenter.testTone) {
                     // Solo preview: the generated sub alone at a fixed audible level - at the note being followed,
@@ -283,6 +290,7 @@ class SubSynthService : Service() {
         } catch (e: Throwable) {
             Log.w(TAG, "generator stopped", e)
         } finally {
+            try { subLimiter?.setEnabled(false); subLimiter?.release() } catch (_: Throwable) {}
             try { track?.stop() } catch (_: Throwable) {}
             track?.release()
         }

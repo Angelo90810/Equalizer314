@@ -248,8 +248,15 @@ class EpicenterActivity : AppCompatActivity() {
     }
 
     private fun applyRunState(s: Epicenter.Settings) {
+        // Reconcile with the SERVICE's truth: a foreground service survives the activity leaving, so when the
+        // user returns the switch must reflect what is actually running - never show OFF while it plays.
         if (s.enabled && !SubSynthService.running) SubSynthService.start(this)
-        else if (!s.enabled && SubSynthService.running) SubSynthService.stop(this)
+        else if (!s.enabled && SubSynthService.running) {
+            val adopted = s.copy(enabled = true)
+            Epicenter.settings = adopted
+            eqPrefs.saveEpicenter(adopted)
+            masterSwitch.isChecked = true
+        }
     }
 
     /** AUTO dims SWEEP and WIDE (any note is followed), like the reference dims its locked controls. */

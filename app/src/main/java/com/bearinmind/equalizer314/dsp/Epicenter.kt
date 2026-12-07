@@ -37,8 +37,8 @@ object Epicenter {
         /** Drive cap into the tanh. */
         val driveMax: Float = 1.2f,
         /** Envelope: rise on a kick, fall between sections (ms). */
-        val envAttackMs: Float = 250f,
-        val envFallMs: Float = 1500f,
+        val envAttackMs: Float = 25f,
+        val envFallMs: Float = 250f,
         /** Deepest generated sub (Hz). */
         val subMinHz: Float = 24f,
         /** BASS RESTORE: low-shelf boost of the music's own bass through the app's effect engine (0 = off). */
