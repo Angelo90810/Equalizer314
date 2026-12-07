@@ -276,7 +276,9 @@ class DynamicsProcessingManager {
 
     /** Limiter from the live fields, clamped to the slider ranges — the last guard before the engine. */
     private fun buildLimiter() = DynamicsProcessing.Limiter(
-        limiterEnabled, limiterEnabled, 0,
+        // While the Bass Restore boosts the music, the limiter stays in the chain even if the EQ's own
+        // limiter toggle is off - the restored bass is exactly what it must hold back.
+        limiterEnabled || bassRestoreDb > 0f, limiterEnabled || bassRestoreDb > 0f, 0,
         limiterAttackMs.saneOr(1f, 0.01f, 100f), limiterReleaseMs.saneOr(60f, 1f, 500f), limiterRatio.saneOr(10f, 1f, 50f),
         limiterThresholdDb.saneOr(-2f, -30f, 0f), limiterPostGainDb.saneOr(0f, -12f, 12f),
     )

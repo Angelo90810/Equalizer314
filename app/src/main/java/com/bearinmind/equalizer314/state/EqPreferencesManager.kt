@@ -294,6 +294,9 @@ class EqPreferencesManager(context: Context) {
             widePct = prefs.getFloat("epicWidePct", d.widePct),
             levelPct = prefs.getFloat("epicLevelPct", d.levelPct),
             octaveDown = true, // the analog Epicenter (and the reference app) always generate an octave below
+            subGenerator = prefs.getBoolean("epicSubGenerator", d.subGenerator),
+            restoreDb = prefs.getFloat("epicRestoreDb", d.restoreDb).let { if (it <= 0f) d.restoreDb else it },
+            restoreCenterHz = prefs.getFloat("epicRestoreCenter", d.restoreCenterHz),
         )
     }
     fun saveEpicenter(s: com.bearinmind.equalizer314.dsp.Epicenter.Settings) {

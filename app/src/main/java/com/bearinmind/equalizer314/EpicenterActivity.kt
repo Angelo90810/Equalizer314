@@ -64,6 +64,9 @@ class EpicenterActivity : AppCompatActivity() {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             eqService = (service as EqService.EqBinder).service
             BottomNavHelper.setPowerFabInstant(this@EpicenterActivity, eqService?.dynamicsManager?.isActive == true)
+            // The first applyRestore ran before the binder was ready - engage the restore now.
+            val st0 = Epicenter.settings
+            if (st0.enabled) applyRestore(if (st0.restoreDb > 0f) st0.restoreDb else 0f)
         }
         override fun onServiceDisconnected(name: ComponentName?) { eqService = null }
     }
@@ -88,7 +91,12 @@ class EpicenterActivity : AppCompatActivity() {
             val combinedLin = 10.0.pow(BassAnalyzer.peakDb / 20.0) + SubSynthService.subLevelNow
             val combinedDb = (20.0 * log10(combinedLin.coerceAtLeast(1e-5))).toFloat()
             val thr = eqPrefs.getLimiterThreshold()
+            val restoreOn = Epicenter.settings.enabled && Epicenter.settings.restoreDb > 0f &&
+                eqService?.dynamicsManager?.isActive == true
             val gr = when {
+                // With the restore boosting the music, the limiter holds the RESTORED bass back:
+                // read the music's real peak against the threshold.
+                restoreOn -> (BassAnalyzer.peakDb - thr).coerceAtLeast(0f)
                 eqPrefs.getLimiterEnabled() -> (combinedDb - thr).coerceAtLeast(0f)
                 Epicenter.settings.enabled -> (subDb - thr).coerceAtLeast(0f)
                 else -> 0f
@@ -98,6 +106,13 @@ class EpicenterActivity : AppCompatActivity() {
             sampleRate.text = getString(R.string.epic_khz, fmtKhz(BassAnalyzer.sampleRateHz))
             val s = Epicenter.settings
             val note = Epicenter.liveNoteHz
+            // Keep the restore engaged if anything else dropped the engine's effect.
+            if (s.enabled && s.restoreDb > 0f) {
+                eqService?.dynamicsManager?.let { mgr ->
+                    if (mgr.isActive &&
+                        com.bearinmind.equalizer314.audio.DynamicsProcessingManager.bassRestoreDb != s.restoreDb) mgr.setBassRestore(s.restoreDb, s.restoreCenterHz)
+                }
+            }
             // Marker = the note being followed (the reference's peak marker tracks the fundamental, not the sub).
             spectrum.markerHz = when {
                 !s.enabled -> 0f
@@ -109,6 +124,13 @@ class EpicenterActivity : AppCompatActivity() {
                 sweepSlider.value = Math.round(note).toFloat().coerceIn(Epicenter.SWEEP_MIN, Epicenter.SWEEP_MAX)
                 syncing = false
                 sweepValue.text = getString(R.string.epic_hz, Math.round(note))
+                // AUTO moves the restore shelf to the music's bass center (the reference's AI AUTO).
+                if (s.restoreDb > 0f && kotlin.math.abs(note - s.restoreCenterHz) > 6f) {
+                    val st2 = s.copy(restoreCenterHz = Math.round(note).toFloat())
+                    Epicenter.settings = st2
+                    eqPrefs.saveEpicenter(st2)
+                    eqService?.dynamicsManager?.setBassRestore(st2.restoreDb, st2.restoreCenterHz)
+                }
             }
             // The WIDE band rides with SWEEP in manual mode. In AUTO every note from 40 to 120 Hz is followed
             // (WIDE is inert there), so the drawn band is the full range.
@@ -121,6 +143,9 @@ class EpicenterActivity : AppCompatActivity() {
             else Epicenter.halfWidthOct(s)
             genStatus.text = when {
                 !s.enabled || !SubSynthService.running -> ""
+                !s.subGenerator -> if (s.restoreDb > 0f)
+                    getString(R.string.epic_restore_active, s.restoreDb.toInt(), Math.round(s.restoreCenterHz))
+                else ""
                 Epicenter.liveSubHz > 0f -> if (s.auto && note > 0f)
                     getString(R.string.epic_following, Math.round(note), Math.round(Epicenter.liveSubHz))
                 else getString(R.string.epic_following_on_note, Math.round(Epicenter.liveSubHz))
@@ -327,7 +352,10 @@ class EpicenterActivity : AppCompatActivity() {
         // Never let the engine bring-up crash the tab: the DP may still be binding when the screen opens.
         runCatching {
             val mgr = eqService?.dynamicsManager
-            if (db > 0f && mgr != null && !mgr.isActive) {
+            if (db <= 0f || !Epicenter.settings.enabled) {
+                mgr?.setBassRestore(0f); return@runCatching
+            }
+            if (mgr != null && !mgr.isActive) {
                 EqService.start(this)
                 val eq = com.bearinmind.equalizer314.dsp.ParametricEqualizer()
                 eqPrefs.restoreState(eq)

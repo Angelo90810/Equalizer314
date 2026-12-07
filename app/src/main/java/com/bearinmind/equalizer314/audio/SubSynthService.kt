@@ -184,8 +184,11 @@ class SubSynthService : Service() {
             if (noNoteMs > 800L) envAmp = 0f
             if (!s.subGenerator) {
                 // The epicenter core is the BASS RESTORE (the music's own bass through the effect engine) -
-                // no generated tone unless the SUB-HARMONIC extra is explicitly on.
-                if (synth.level < 1e-5) { BassAnalyzer.excludeHz = 0f; Epicenter.liveSubHz = 0f }
+                // no generated tone unless the SUB-HARMONIC extra is explicitly on. The note tracker still
+                // runs: AUTO and the spectrum marker ride on the music's detected note.
+                Epicenter.liveSubHz = 0f
+                Epicenter.liveNoteHz = if (s.auto) lastNoteHz else 0f
+                BassAnalyzer.excludeHz = 0f
             } else if (lastNoteHz > 0f || !s.auto) {
                 val note = if (s.auto) lastNoteHz else 0f
                 val sub = if (s.auto) Epicenter.generationHz(s, note)

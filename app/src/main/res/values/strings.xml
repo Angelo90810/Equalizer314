@@ -483,6 +483,7 @@
     <string name="epic_restorer">SUB-BASS GENERATOR</string>
     <string name="epic_auto">AUTO</string>
     <string name="epic_subwoofer">REAL SUB</string>
+    <string name="epic_restore_active">BASS RESTORE +%1$d dB @ %2$d Hz</string>
     <string name="epic_subgen">SUB-HARMONIC</string>
     <string name="epic_db">%1$d dB</string>
     <string name="epic_restore">BASS RESTORE</string>
@@ -498,7 +499,7 @@
     <string name="epic_khz">%1$s kHz</string>
     <string name="epic_following_on_note">Generating on the note at %1$d Hz</string>
     <string name="epic_following">Note %1$d Hz → generating %2$d Hz</string>
-    <string name="epic_desc">Generates sub-bass an octave below the bass note and plays it on top of the music; the EQ chain itself is not boosted. SWEEP and WIDE pick which notes get a sub (centre and width of the band), LEVEL sets how loud it is, and AUTO follows any bass note from 40 to 120 Hz. The note is read from the same audio meter the spectrum uses, so it works with Spotify too, without screen recording. The spectrum marker shows the frequency being generated.</string>
+    <string name="epic_desc">Restores the bass of the music ITSELF: a low-shelf boost through the app engine (BASS RESTORE), with AUTO centering it on the music bass and the limiter holding it back. SUB-HARMONIC adds an optional octave-down synthesizer on top. SWEEP/WIDE/LEVEL only act when SUB-HARMONIC is on.</string>
     <string name="epic_status_no_meter">The generator needs the audio recording permission (same as the spectrum and the Limiter meter)</string>
     <string name="epic_note">The sub arrives about 80–120 ms after the note and follows its pitch and level, not its exact waveform. The spectrum and limiter meter are estimates, as on the Limiter tab.</string>
     <string name="epic_generator_channel">Epicenter sub-bass</string>
