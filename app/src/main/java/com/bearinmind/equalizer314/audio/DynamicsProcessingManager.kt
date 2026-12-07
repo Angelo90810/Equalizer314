@@ -45,6 +45,7 @@ class DynamicsProcessingManager {
          * the music's OWN bass raised by a filter chain + limiter, not a generated tone.
          */
         @Volatile var bassRestoreDb: Float = 0f
+        @Volatile var bassRestoreCenterHz: Float = 60f
 
         /** Writes MBC bands into any DP — disabled bands get neutral pass-through params (AOSP ignores inUse=false). */
         fun writeMbcBands(
@@ -310,8 +311,9 @@ class DynamicsProcessingManager {
 
     /** Re-send the live curve, input gains and limiter to the same effect (no rebuild); false when not ours or not running (issue #109). */
     /** Applies the Bass Restore low-shelf on top of the current curve (no-op while the effect is off). */
-    fun setBassRestore(db: Float) {
+    fun setBassRestore(db: Float, centerHz: Float = 60f) {
         bassRestoreDb = db
+        bassRestoreCenterHz = centerHz
         if (isActive) rewriteInPlace()
     }
 
@@ -568,18 +570,20 @@ class DynamicsProcessingManager {
         } catch (e: Throwable) {
             Log.w(TAG, "setInputGainbyChannel failed", e)
         }
-        // Bass Restore: boost the low bands on top of the curve (full below 90 Hz, taper to 300 Hz).
+        // Bass Restore: a low-shelf centered on [bassRestoreCenterHz] - full below the center, ~1.5 octaves
+        // of taper above it. This is the music's OWN bass, boosted - the bass restore of a real epicenter.
         if (bassRestoreDb != 0f) {
             val amt = bassRestoreDb
+            val top = bassRestoreCenterHz * 4.5f
+            fun shape(f: Float): Float = when { f <= bassRestoreCenterHz -> 1f; f >= top -> 0f
+                else -> (top - f) / (top - bassRestoreCenterHz) }
             for (i in cutoffs.indices) {
-                val f = cutoffs[i]
-                val w = when { f <= 90f -> 1f; f >= 300f -> 0f; else -> (300f - f) / 210f }
+                val w = shape(cutoffs[i])
                 if (w > 0f) { leftGains[i] += amt * w; rightGains[i] += amt * w }
             }
             if (postCutoffs != null && leftPostGains != null && rightPostGains != null) {
                 for (i in postCutoffs.indices) {
-                    val f = postCutoffs[i]
-                    val w = when { f <= 90f -> 1f; f >= 300f -> 0f; else -> (300f - f) / 210f }
+                    val w = shape(postCutoffs[i])
                     if (w > 0f) { leftPostGains[i] += amt * w; rightPostGains[i] += amt * w }
                 }
             }

@@ -314,6 +314,8 @@ class EqPreferencesManager(context: Context) {
             .putFloat("epicEnvFallMs", s.envFallMs)
             .putFloat("epicSubMinHz", s.subMinHz)
             .putFloat("epicRestoreDb", s.restoreDb)
+            .putBoolean("epicSubGenerator", s.subGenerator)
+            .putFloat("epicRestoreCenter", s.restoreCenterHz)
             .apply()
     }
 

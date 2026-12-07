@@ -182,7 +182,11 @@ class SubSynthService : Service() {
             // sub drones on after the pause (a tiny env x a big compensation factor never reaches zero).
             noNoteMs = if (amp <= 0f) noNoteMs + dtMs else 0L
             if (noNoteMs > 800L) envAmp = 0f
-            if (lastNoteHz > 0f || !s.auto) {
+            if (!s.subGenerator) {
+                // The epicenter core is the BASS RESTORE (the music's own bass through the effect engine) -
+                // no generated tone unless the SUB-HARMONIC extra is explicitly on.
+                if (synth.level < 1e-5) { BassAnalyzer.excludeHz = 0f; Epicenter.liveSubHz = 0f }
+            } else if (lastNoteHz > 0f || !s.auto) {
                 val note = if (s.auto) lastNoteHz else 0f
                 val sub = if (s.auto) Epicenter.generationHz(s, note)
                           else Epicenter.subHz(s.sweepHz, s.octaveDown)

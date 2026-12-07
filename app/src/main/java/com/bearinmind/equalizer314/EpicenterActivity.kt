@@ -169,6 +169,8 @@ class EpicenterActivity : AppCompatActivity() {
         wideValue = findViewById(R.id.epicWideValue)
         levelValue = findViewById(R.id.epicLevelValue)
 
+        val subGenButton = findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)
+        subGenButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(subGenerator = on)) }
         bindTuneListeners()
         val restoreSlider = findViewById<Slider>(R.id.epicRestoreSlider)
         restoreSlider.addOnChangeListener { _, v, fromUser ->
@@ -286,6 +288,7 @@ class EpicenterActivity : AppCompatActivity() {
         sweepValue.text = getString(R.string.epic_hz, sweepSlider.value.toInt())
         wideValue.text = getString(R.string.epic_pct, wideSlider.value.toInt())
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)?.isChecked = s.subGenerator
         syncTune()
         val rs = findViewById<Slider>(R.id.epicRestoreSlider)
         if (rs.value != s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)) rs.value = s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)

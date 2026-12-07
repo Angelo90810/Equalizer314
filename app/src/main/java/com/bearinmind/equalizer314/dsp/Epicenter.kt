@@ -42,7 +42,11 @@ object Epicenter {
         /** Deepest generated sub (Hz). */
         val subMinHz: Float = 24f,
         /** BASS RESTORE: low-shelf boost of the music's own bass through the app's effect engine (0 = off). */
-        val restoreDb: Float = 0f,
+        val restoreDb: Float = 12f,
+        /** SUB-HARMONIC generator (the analog divider): OFF by default - the epicenter core is the restore. */
+        val subGenerator: Boolean = false,
+        /** Restore shelf center (Hz): AUTO moves it to the music's bass centroid. */
+        val restoreCenterHz: Float = 60f,
     )
 
     const val SWEEP_MIN = 20f

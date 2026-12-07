@@ -200,7 +200,23 @@
                             android:paddingEnd="14dp"
                             android:text="@string/epic_auto"
                             app:cornerRadius="18dp" />
-                    </LinearLayout>
+                    
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/epicSubGenButton"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:checkable="true"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="@string/epic_subgen"
+                            app:cornerRadius="18dp" />
+</LinearLayout>
 
                     <TextView
                         android:id="@+id/epicGenStatus"
