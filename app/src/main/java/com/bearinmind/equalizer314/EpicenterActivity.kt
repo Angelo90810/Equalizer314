@@ -45,11 +45,6 @@ class EpicenterActivity : AppCompatActivity() {
     private lateinit var grBar: LimiterGrBarView
     private lateinit var grValue: TextView
     private lateinit var sampleRate: TextView
-    /** Live-tuning sliders: slider id -> spec (value TextView id, setter). */
-    private lateinit var tuneSliders: Map<Int, TuneSpec>
-
-    private class TuneSpec(val valueViewId: Int, val setter: (Float, Epicenter.Settings) -> Epicenter.Settings)
-
     private lateinit var sweepSlider: Slider
     private lateinit var wideSlider: Slider
     private lateinit var levelSlider: Slider
@@ -177,17 +172,6 @@ class EpicenterActivity : AppCompatActivity() {
         grValue = findViewById(R.id.epicGrValue)
         sampleRate = findViewById(R.id.epicSampleRate)
         sweepSlider = findViewById(R.id.epicSweepSlider)
-        tuneSliders = mapOf(
-            R.id.epicTuneharm2Slider to TuneSpec(R.id.epicTuneharm2Value) { v, t -> t.copy(harm2Pct = v) },
-            R.id.epicTuneharm3Slider to TuneSpec(R.id.epicTuneharm3Value) { v, t -> t.copy(harm3Pct = v) },
-            R.id.epicTuneharm4Slider to TuneSpec(R.id.epicTuneharm4Value) { v, t -> t.copy(harm4Pct = v) },
-            R.id.epicTuneampmaxSlider to TuneSpec(R.id.epicTuneampmaxValue) { v, t -> t.copy(subAmpMax = v / 100f) },
-            R.id.epicTuneceilSlider to TuneSpec(R.id.epicTuneceilValue) { v, t -> t.copy(outCeiling = v / 100f) },
-            R.id.epicTunedriveSlider to TuneSpec(R.id.epicTunedriveValue) { v, t -> t.copy(driveMax = v / 100f) },
-            R.id.epicTuneattSlider to TuneSpec(R.id.epicTuneattValue) { v, t -> t.copy(envAttackMs = v) },
-            R.id.epicTunefallSlider to TuneSpec(R.id.epicTunefallValue) { v, t -> t.copy(envFallMs = v) },
-            R.id.epicTunesubminSlider to TuneSpec(R.id.epicTunesubminValue) { v, t -> t.copy(subMinHz = v) },
-        )
         wideSlider = findViewById(R.id.epicWideSlider)
         levelSlider = findViewById(R.id.epicLevelSlider)
         sweepValue = findViewById(R.id.epicSweepValue)
@@ -196,7 +180,6 @@ class EpicenterActivity : AppCompatActivity() {
 
         val subGenButton = findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)
         subGenButton.addOnCheckedChangeListener { _, on -> if (!syncing) save(Epicenter.settings.copy(subGenerator = on)) }
-        bindTuneListeners()
         val restoreSlider = findViewById<Slider>(R.id.epicRestoreSlider)
         restoreSlider.addOnChangeListener { _, v, fromUser ->
             findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, v.toInt())
@@ -314,7 +297,7 @@ class EpicenterActivity : AppCompatActivity() {
         wideValue.text = getString(R.string.epic_pct, wideSlider.value.toInt())
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
         findViewById<com.google.android.material.button.MaterialButton>(R.id.epicSubGenButton)?.isChecked = s.subGenerator
-        syncTune()
+
         val rs = findViewById<Slider>(R.id.epicRestoreSlider)
         if (rs.value != s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)) rs.value = s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)
         findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, s.restoreDb.toInt())
@@ -326,28 +309,7 @@ class EpicenterActivity : AppCompatActivity() {
         syncStatus()
     }
 
-    private fun syncTune() {
-        val st = Epicenter.settings
-        for ((id, spec) in tuneSliders) {
-            val slider = findViewById<Slider>(id) ?: continue
-            val value = when (id) {
-                R.id.epicTuneharm2Slider -> st.harm2Pct
-                R.id.epicTuneharm3Slider -> st.harm3Pct
-                R.id.epicTuneharm4Slider -> st.harm4Pct
-                R.id.epicTuneampmaxSlider -> st.subAmpMax * 100f
-                R.id.epicTuneceilSlider -> st.outCeiling * 100f
-                R.id.epicTunedriveSlider -> st.driveMax * 100f
-                R.id.epicTuneattSlider -> st.envAttackMs
-                R.id.epicTunefallSlider -> st.envFallMs
-                else -> st.subMinHz
-            }
-            val step = slider.stepSize
-            val snapped = (Math.round(value / step) * step).coerceIn(slider.valueFrom, slider.valueTo)
-            if (slider.value != snapped) slider.value = snapped
-            findViewById<TextView>(spec.valueViewId)?.text = "%.0f".format(snapped)
-        }
-    }
-
+    
     private fun applyRestore(db: Float) {
         // Never let the engine bring-up crash the tab: the DP may still be binding when the screen opens.
         runCatching {
@@ -365,17 +327,7 @@ class EpicenterActivity : AppCompatActivity() {
         }.onFailure { Log.w("EpicenterActivity", "bass restore apply failed", it) }
     }
 
-    private fun bindTuneListeners() {
-        for ((id, spec) in tuneSliders) {
-            val slider = findViewById<Slider>(id) ?: continue
-            slider.addOnChangeListener { _, v, fromUser ->
-                if (!fromUser || syncing) return@addOnChangeListener
-                findViewById<TextView>(spec.valueViewId)?.text = "%.0f".format(v)
-                save(spec.setter(v, Epicenter.settings))
-            }
-        }
-    }
-
+    
     private fun syncStatus() {
         statusText.text = if (Epicenter.settings.enabled && !hasRecordPermission()) getString(R.string.epic_status_no_meter) else ""
         statusText.visibility = if (statusText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
