@@ -477,14 +477,14 @@
     <string name="output_session_compatibility">Audio output compatibility</string>
     <string name="output_session_compatibility_description">Use app audio sessions when system-wide processing does not reach your output. System-wide applies the current settings to all detected media sessions; Session-based keeps app presets. Requires session detection. New sessions may take a moment to attach.</string>
     <string name="epic_title">Epicenter</string>
-    <string name="epic_live_wave">SUB-HARMONIC WAVE — LIVE</string>
+    <string name="epic_live_wave">SUB BASS WAVE — LIVE</string>
     <string name="epic_live_spectrum">LIVE FFT SPECTRUM</string>
     <string name="epic_limiter_gr">LIMITER GR</string>
     <string name="epic_restorer">Epicenter</string>
     <string name="epic_auto">AUTO</string>
     <string name="epic_subwoofer">REAL SUB</string>
     <string name="epic_restore_active">BASS RESTORE +%1$d dB @ %2$d Hz</string>
-    <string name="epic_subgen">SUB-HARMONIC</string>
+    <string name="epic_subgen">SUB BASS</string>
     <string name="epic_db">%1$d dB</string>
     <string name="epic_restore">BASS RESTORE</string>
     <string name="epic_test">TEST</string>
@@ -495,15 +495,15 @@
     <string name="epic_hz">%1$d Hz</string>
     <string name="epic_pct">%1$d%%</string>
     <string name="epic_khz">%1$s kHz</string>
-    <string name="epic_following_on_note">Generating on the note at %1$d Hz</string>
-    <string name="epic_following">Note %1$d Hz → generating %2$d Hz</string>
+    <string name="epic_following_on_note">Sub restored on the note at %1$d Hz</string>
+    <string name="epic_following">Note %1$d Hz → sub restored at %2$d Hz</string>
     <string name="epic_desc">Restores the bass of the music ITSELF: a low-shelf boost through the app engine (BASS RESTORE), with AUTO centering it on the music bass and the limiter holding it back. LEVEL sets the restore amount (100% = +24 dB) and also the SUB-HARMONIC remix level. SWEEP/WIDE only act when SUB-HARMONIC is on.</string>
-    <string name="epic_status_no_meter">The generator needs the audio recording permission (same as the spectrum and the Limiter meter)</string>
+    <string name="epic_status_no_meter">The bass restorer needs the audio recording permission (same as the spectrum and the Limiter meter)</string>
     <string name="epic_note">The sub arrives about 80–120 ms after the note and follows its pitch and level, not its exact waveform. The spectrum and limiter meter are estimates, as on the Limiter tab.</string>
     <string name="epic_generator_channel">Epicenter</string>
     <string name="epic_generator_notif">Epicenter active</string>
     <string name="epic_note_outside">Note %1$d Hz detected, but outside the SWEEP band (SWEEP at %2$d Hz): set SWEEP to %1$d Hz, or use AUTO</string>
     <string name="epic_no_note">Waiting for a bass note (play something with bass)</string>
-    <string name="epic_test_on">Diagnostic: constant 90 Hz tone, independent of everything. If you hear it, the generator works and the problem is level or frequency.</string>
-    <string name="epic_meter_legend">Orange curve: what plays (generated sub included) · marker: the note being followed</string>
+    <string name="epic_test_on">Diagnostic: constant 90 Hz tone. If you hear it, the restorer works and the problem is level or frequency.</string>
+    <string name="epic_meter_legend">Orange curve: what plays (restored sub included) · marker: the note being followed</string>
 </resources>
