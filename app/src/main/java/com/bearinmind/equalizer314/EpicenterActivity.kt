@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import kotlin.math.log10
 import kotlin.math.pow
 import android.view.View
@@ -287,7 +288,7 @@ class EpicenterActivity : AppCompatActivity() {
         levelValue.text = getString(R.string.epic_pct, levelSlider.value.toInt())
         syncTune()
         val rs = findViewById<Slider>(R.id.epicRestoreSlider)
-        if (rs.value != s.restoreDb) rs.value = s.restoreDb
+        if (rs.value != s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)) rs.value = s.restoreDb.coerceIn(rs.valueFrom, rs.valueTo)
         findViewById<TextView>(R.id.epicRestoreValue)?.text = getString(R.string.epic_db, s.restoreDb.toInt())
         applyRestore(s.restoreDb)
         // On after a restart (process killed): the generator comes back with the screen.
@@ -320,15 +321,17 @@ class EpicenterActivity : AppCompatActivity() {
     }
 
     private fun applyRestore(db: Float) {
-        val mgr = eqService?.dynamicsManager
-        if (db > 0f && mgr != null && !mgr.isActive) {
-            // The restore runs on the app's effect engine: start it flat if the user's power is off.
-            EqService.start(this)
-            val eq = com.bearinmind.equalizer314.dsp.ParametricEqualizer()
-            eqPrefs.restoreState(eq)
-            mgr.start(eq)
-        }
-        mgr?.setBassRestore(db)
+        // Never let the engine bring-up crash the tab: the DP may still be binding when the screen opens.
+        runCatching {
+            val mgr = eqService?.dynamicsManager
+            if (db > 0f && mgr != null && !mgr.isActive) {
+                EqService.start(this)
+                val eq = com.bearinmind.equalizer314.dsp.ParametricEqualizer()
+                eqPrefs.restoreState(eq)
+                mgr.start(eq)
+            }
+            mgr?.setBassRestore(db)
+        }.onFailure { Log.w("EpicenterActivity", "bass restore apply failed", it) }
     }
 
     private fun bindTuneListeners() {
